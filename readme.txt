@@ -3,7 +3,7 @@ Contributors: flavio
 Tags: woocommerce, infinitepay, pix, pagamento, checkout
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.2.4
+Stable tag: 1.2.5
 License: GPLv2 or later
 
 Meio de pagamento InfinitePay (Checkout Integrado) para WooCommerce, com Pix e cartão em até 12x.
@@ -54,6 +54,9 @@ e o payment_check no retorno continuam funcionando).
 * Ative "Logs de depuração" e veja em WooCommerce > Status > Logs (fonte: infinitepay).
 
 == Changelog ==
+
+= 1.2.5 =
+* Opção de endereço de entrega por cobrança no WooCommerce. Requer API Key; por padrão respeita a conta InfinitePay. Não altera links existentes nem campos obrigatórios de segurança.
 
 = 1.2.4 =
 * Versão de validação da atualização pelo GitHub, sem alterações no fluxo de pagamento.
