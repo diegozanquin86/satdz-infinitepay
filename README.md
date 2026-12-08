@@ -2,7 +2,7 @@
 
 Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
 
-**Versão:** 1.2.5 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+**Versão:** 1.2.6 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
 
 ## Instalação
 
@@ -29,6 +29,8 @@ Mais informações e histórico: [readme.txt](readme.txt).
 GPL-2.0-or-later. Consulte [LICENSE.txt](LICENSE.txt). Créditos da base original preservados. InfinitePay e WooCommerce são marcas de seus respectivos titulares; este projeto não é afiliado a eles.
 
 ## Atualizações pelo GitHub
+
+Na lista de plugins, use **Verificar atualização agora** para limpar os caches de atualização e consultar o GitHub imediatamente. A mensagem informa a versão instalada, disponível e horário da consulta, ou avisa se não houver uma release válida. O cache interno dura 15 minutos em caso de sucesso e 5 minutos em caso de falha; o agendamento automático continua sendo controlado pelo WordPress.
 
 Repositório esperado: https://github.com/diegozanquin86/satdz-infinitepay (público). Ative as atualizações automáticas na lista de plugins do WordPress, se desejar. O WordPress verifica periodicamente novas versões; depende de WP-Cron e acesso HTTPS ao GitHub.
 
