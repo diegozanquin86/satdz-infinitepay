@@ -84,6 +84,17 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 				'default'     => '',
 				'desc_tip'    => true,
 			),
+			'delivery_address' => array(
+				'title'       => __( 'Endereço de entrega na InfinitePay', 'wc-infinitepay' ),
+				'type'        => 'select',
+				'default'     => 'inherit',
+				'options'     => array(
+					'inherit' => __( 'Usar configuração da InfinitePay', 'wc-infinitepay' ),
+					'no'      => __( 'Não solicitar novamente', 'wc-infinitepay' ),
+					'yes'     => __( 'Solicitar endereço de entrega', 'wc-infinitepay' ),
+				),
+				'description' => __( 'Para alterar por link, é necessária uma API Key válida. Sem chave, vale a configuração da conta InfinitePay. Aplica-se a novas cobranças. Dados obrigatórios de segurança do cartão podem continuar sendo solicitados.', 'wc-infinitepay' ),
+			),
 			'debug'       => array(
 				'title'       => __( 'Logs de depuração', 'wc-infinitepay' ),
 				'type'        => 'checkbox',
@@ -178,12 +189,14 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
         $order->update_meta_data( '_infinitepay_webhook_token', $token );
         $order->save();
 
+		$delivery = $this->get_option( 'delivery_address', 'inherit' );
 		$response = $api->create_link( array(
 			'order_nsu'    => $nsu,
 			'redirect_url' => $this->get_return_url( $order ),
 			'webhook_url'  => $this->get_callback_url( $order, true ),
 			'items'        => $items,
 			'customer'     => $this->customer( $order ),
+			'require_delivery_address' => in_array( $delivery, array( 'yes', 'no' ), true ) ? 'yes' === $delivery : null,
 		) );
 
 		if ( is_wp_error( $response ) ) {
