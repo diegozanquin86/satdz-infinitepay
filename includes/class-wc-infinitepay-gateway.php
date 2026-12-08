@@ -1,0 +1,668 @@
+<?php
+/**
+ * Gateway de pagamento InfinitePay (Checkout Integrado / redirecionamento).
+ *
+ * @package WC_InfinitePay
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
+
+	/** @var string Endpoint interno da WC API usado para retorno e webhook. */
+	const CALLBACK = 'wc_infinitepay';
+	protected $handle = '';
+	protected $api_key = '';
+	protected $debug = false;
+	protected $logger;
+	private $rendered = false;
+
+	public function __construct() {
+		$this->id                 = 'infinitepay';
+		$this->method_title       = __( 'InfinitePay', 'wc-infinitepay' );
+		$this->method_description = __( 'Receba pagamentos via Pix e cartão (até 12x) usando o Checkout Integrado da InfinitePay. O cliente é redirecionado para a InfinitePay e retorna à loja após pagar.', 'wc-infinitepay' );
+		$this->has_fields         = false;
+		$this->supports           = array( 'products' );
+
+		$this->init_form_fields();
+		$this->init_settings();
+
+		$this->title       = $this->get_option( 'title' );
+		$this->description = $this->get_option( 'description' );
+		$this->enabled     = $this->get_option( 'enabled' );
+		$this->handle      = ltrim( trim( (string) $this->get_option( 'handle' ) ), '$' );
+		$this->api_key     = defined( 'WC_INFINITEPAY_API_KEY' ) ? (string) WC_INFINITEPAY_API_KEY : $this->get_option( 'api_key' );
+		$this->debug       = 'yes' === $this->get_option( 'debug' );
+
+		if ( $this->debug ) {
+			$this->logger = wc_get_logger();
+		}
+
+		// Salvar configurações.
+		add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, array( $this, 'process_admin_options' ) );
+
+		// Retorno do cliente (redirect_url) e webhook chegam no mesmo endpoint da WC API.
+
+	}
+
+	/**
+	 * Campos de configuração no admin.
+	 */
+	public function init_form_fields() {
+		$this->form_fields = array(
+			'enabled'     => array(
+				'title'   => __( 'Ativar/Desativar', 'wc-infinitepay' ),
+				'type'    => 'checkbox',
+				'label'   => __( 'Ativar InfinitePay', 'wc-infinitepay' ),
+				'default' => 'no',
+			),
+			'title'       => array(
+				'title'       => __( 'Título', 'wc-infinitepay' ),
+				'type'        => 'text',
+				'description' => __( 'Nome exibido ao cliente no checkout.', 'wc-infinitepay' ),
+				'default'     => __( 'InfinitePay (Pix e Cartão)', 'wc-infinitepay' ),
+				'desc_tip'    => true,
+			),
+			'description' => array(
+				'title'       => __( 'Descrição', 'wc-infinitepay' ),
+				'type'        => 'textarea',
+				'description' => __( 'Descrição exibida ao cliente no checkout.', 'wc-infinitepay' ),
+				'default'     => __( 'Pague com Pix ou cartão de crédito em até 12x pela InfinitePay. Você será redirecionado para concluir o pagamento com segurança.', 'wc-infinitepay' ),
+			),
+			'handle'      => array(
+				'title'       => __( 'InfiniteTag (handle)', 'wc-infinitepay' ),
+				'type'        => 'text',
+				'description' => __( 'Sua InfiniteTag, sem o "$". Aparece no canto superior esquerdo do app InfinitePay. Ex.: sua_loja', 'wc-infinitepay' ),
+				'default'     => '',
+				'placeholder' => 'sua_loja',
+				'desc_tip'    => true,
+			),
+			'api_key'     => array(
+				'title'       => __( 'Chave de API (opcional)', 'wc-infinitepay' ),
+				'type'        => 'password',
+				'description' => __( 'Opcional. Com uma chave válida da mesma conta, novos links aceitam apenas um pagamento. A constante WC_INFINITEPAY_API_KEY no wp-config.php tem prioridade. Enviada no cabeçalho X-Api-Key.', 'wc-infinitepay' ),
+				'default'     => '',
+				'desc_tip'    => true,
+			),
+			'debug'       => array(
+				'title'       => __( 'Logs de depuração', 'wc-infinitepay' ),
+				'type'        => 'checkbox',
+				'label'       => __( 'Registrar eventos da InfinitePay', 'wc-infinitepay' ),
+				'default'     => 'no',
+				'description' => sprintf(
+					/* translators: %s: caminho dos logs */
+					__( 'Grava logs em %s (WooCommerce › Status › Logs).', 'wc-infinitepay' ),
+					'<code>WooCommerce &gt; Status &gt; Logs</code>'
+				),
+			),
+		);
+	}
+
+	/**
+	 * Só disponibiliza o gateway se a handle estiver configurada.
+	 */
+	public function is_available() {
+		if ( 'yes' !== $this->enabled ) {
+			return false;
+		}
+		if ( empty( $this->handle ) ) {
+			return false;
+		}
+		return 'BRL' === get_woocommerce_currency() && parent::is_available();
+	}
+
+	/**
+	 * Processa o pagamento: cria o link na InfinitePay e redireciona o cliente.
+	 *
+	 * @param int $order_id
+	 * @return array
+	 */
+	public function process_payment( $order_id ) {
+		if ( ! $this->lock( $order_id ) ) {
+			wc_add_notice( 'Já estamos processando este pedido. Aguarde e tente novamente.', 'error' );
+			return array( 'result' => 'failure' );
+		}
+		try {
+			return $this->create_payment( $order_id );
+		} finally {
+			$this->unlock( $order_id );
+		}
+	}
+
+	private function create_payment( $order_id ) {
+		$order = wc_get_order( $order_id );
+
+		if ( ! $order || 'infinitepay' !== $order->get_payment_method() ) {
+			return array( 'result' => 'failure' );
+		}
+
+		$total_cents = (int) round( (float) $order->get_total() * 100 );
+
+		if ( $order->is_paid() ) {
+			return array( 'result' => 'success', 'redirect' => $this->get_return_url( $order ) );
+		}
+		if ( 'BRL' !== $order->get_currency() || $total_cents <= 0 || ! $order->needs_payment() ) {
+			wc_add_notice( 'Pedido indisponível para pagamento pela InfinitePay.', 'error' );
+			return array( 'result' => 'failure' );
+		}
+
+		// Reaproveita um link já gerado se o total não mudou e o pedido ainda não foi pago.
+		$existing_url   = (string) $order->get_meta( '_infinitepay_checkout_url' );
+		$existing_total = (int) $order->get_meta( '_infinitepay_link_total' );
+		if ( $this->is_checkout_url( $existing_url ) && $existing_total === $total_cents && ! $order->is_paid() ) {
+			$this->log( 'Reaproveitando link existente do pedido ' . $order->get_id() );
+			if ( function_exists( 'WC' ) && WC()->cart ) {
+				WC()->cart->empty_cart();
+			}
+			return array(
+				'result'   => 'success',
+				'redirect' => $existing_url,
+			);
+		}
+
+		if ( $existing_url ) {
+			wc_add_notice( 'Este pedido já possui uma cobrança anterior. Entre em contato com a loja antes de pagar novamente.', 'error' );
+			return array( 'result' => 'failure' );
+		}
+		$api = new WC_InfinitePay_API( $this->handle, $this->api_key, array( $this, 'log' ) );
+
+		// Itens reais do pedido (produtos + frete + taxas), com o total reconciliado ao centavo.
+		$items = $this->build_items( $order );
+
+        // Referência única por cobrança e segredo independente da chave do comprador.
+        $nsu = (string) $order->get_meta( '_infinitepay_order_nsu' );
+        $token = (string) $order->get_meta( '_infinitepay_webhook_token' );
+        if ( ! $nsu ) $nsu = $order->get_id() . '-' . wp_generate_uuid4();
+        if ( ! $token ) $token = wp_generate_password( 48, false, false );
+        $order->update_meta_data( '_infinitepay_order_nsu', $nsu );
+        $order->update_meta_data( '_infinitepay_webhook_token', $token );
+        $order->save();
+
+		$response = $api->create_link( array(
+			'order_nsu'    => $nsu,
+			'redirect_url' => $this->get_return_url( $order ),
+			'webhook_url'  => $this->get_callback_url( $order, true ),
+			'items'        => $items,
+			'customer'     => $this->customer( $order ),
+		) );
+
+		if ( is_wp_error( $response ) ) {
+			$msg = $response->get_error_code();
+			$this->log( 'Falha ao criar link: ' . $msg );
+			wc_add_notice( __( 'Não foi possível iniciar o pagamento na InfinitePay. Tente novamente.', 'wc-infinitepay' ), 'error' );
+			$order->add_order_note( sprintf( __( 'Erro InfinitePay ao criar link: %s', 'wc-infinitepay' ), $msg ) );
+			return array( 'result' => 'failure' );
+		}
+
+		$checkout_url = $this->extract_url( $response );
+
+		if ( ! $checkout_url ) {
+			$this->log( 'Resposta sem URL de checkout válida.' );
+			wc_add_notice( __( 'A InfinitePay não retornou o link de pagamento. Tente novamente.', 'wc-infinitepay' ), 'error' );
+			return array( 'result' => 'failure' );
+		}
+
+		$order->update_status( 'pending', __( 'Aguardando pagamento na InfinitePay.', 'wc-infinitepay' ) );
+		$order->update_meta_data( '_infinitepay_order_nsu', $nsu );
+		$order->update_meta_data( '_infinitepay_checkout_url', $checkout_url );
+		$order->update_meta_data( '_infinitepay_link_total', $total_cents );
+		$order->update_meta_data( '_infinitepay_handle', ltrim( trim( $this->handle ), '$' ) );
+		$slug = $this->extract_slug( $response );
+		if ( $slug ) {
+			$order->update_meta_data( '_infinitepay_slug', $slug );
+			$order->update_meta_data( '_infinitepay_expected_slug', $slug );
+		}
+		$order->save();
+
+		// Esvazia o carrinho e redireciona para a InfinitePay.
+		if ( function_exists( 'WC' ) && WC()->cart ) {
+			WC()->cart->empty_cart();
+		}
+
+		return array(
+			'result'   => 'success',
+			'redirect' => $checkout_url,
+		);
+	}
+
+	private function customer( $order ) {
+		$data = array_filter( array( 'name' => trim( $order->get_formatted_billing_full_name() ), 'email' => $order->get_billing_email() ) );
+		$phone = preg_replace( '/\D/', '', (string) $order->get_billing_phone() );
+		if ( in_array( strlen( $phone ), array( 10, 11 ), true ) ) {
+			$phone = '55' . $phone;
+		}
+		if ( preg_match( '/^55\d{10,11}$/D', $phone ) ) {
+			$data['phone_number'] = '+' . $phone;
+		}
+		return $data;
+	}
+
+	private function is_checkout_url( $url ) {
+		if ( ! is_string( $url ) || ! filter_var( $url, FILTER_VALIDATE_URL ) ) return false;
+		$parts = wp_parse_url( $url );
+		$host = strtolower( $parts['host'] ?? '' );
+		return 'https' === ( $parts['scheme'] ?? '' ) && ! isset( $parts['user'] ) && ! isset( $parts['pass'] ) && ( 'infinitepay.io' === $host || substr( $host, -15 ) === '.infinitepay.io' );
+	}
+
+	private function lock_name( $id ) {
+		global $wpdb;
+		return 'ip_' . md5( $wpdb->prefix . ':' . absint( $id ) );
+	}
+
+	private function lock( $id ) {
+		global $wpdb;
+		return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $this->lock_name( $id ) ) );
+	}
+
+	private function unlock( $id ) {
+		global $wpdb;
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $this->lock_name( $id ) ) );
+	}
+
+	private function field( $data, $name ) {
+		if ( ! isset( $data[ $name ] ) || ! is_scalar( $data[ $name ] ) ) return '';
+		return substr( sanitize_text_field( (string) $data[ $name ] ), 0, 200 );
+	}
+
+	private function valid_order( $order ) {
+		return $order && 'infinitepay' === $order->get_payment_method() && 'BRL' === $order->get_currency() && (string) $order->get_meta( '_infinitepay_order_nsu' ) !== '';
+	}
+
+	private function authorized_order( $id, $key ) {
+		$order = $id ? wc_get_order( $id ) : false;
+		return $this->valid_order( $order ) && $key && hash_equals( $order->get_order_key(), $key ) ? $order : false;
+	}
+
+	public function handle_callback() {
+		nocache_headers();
+		$method = strtoupper( $_SERVER['REQUEST_METHOD'] ?? 'GET' );
+		if ( 'POST' === $method ) {
+			$this->process_webhook();
+		} elseif ( 'GET' === $method ) {
+			$query = wp_unslash( $_GET );
+			$order = $this->authorized_order( absint( $this->field( $query, 'order_id' ) ), $this->field( $query, 'key' ) );
+			if ( '1' === $this->field( $query, 'status' ) ) {
+				if ( ! $order ) wp_send_json( array( 'error' => true ), 403 );
+				wp_send_json( array( 'paid' => $order->is_paid(), 'closed' => $order->has_status( array( 'cancelled', 'refunded' ) ) ) );
+			}
+			if ( ! $order ) { wp_safe_redirect( wc_get_page_permalink( 'shop' ) ); exit; }
+			$this->process_return( $order, $query );
+		}
+		wp_send_json( array( 'error' => true ), 405 );
+	}
+
+	// New links return directly to WooCommerce's own order-received page.
+	public function maybe_process_return() {
+		if ( ! is_order_received_page() ) return;
+		$query = wp_unslash( $_GET );
+		$order = $this->authorized_order( absint( get_query_var( 'order-received' ) ), $this->field( $query, 'key' ) );
+		// WooCommerce may use a customized endpoint name.
+		if ( ! $order && WC()->query ) {
+			$vars = WC()->query->get_query_vars();
+			if ( isset( $vars['order-received'] ) ) $order = $this->authorized_order( absint( get_query_var( $vars['order-received'] ) ), $this->field( $query, 'key' ) );
+		}
+		if ( ! $order ) return;
+		nocache_headers();
+        if ( ! headers_sent() ) header( 'Referrer-Policy: no-referrer' );
+		if ( isset( $query['transaction_nsu'] ) || isset( $query['order_nsu'] ) || isset( $query['slug'] ) ) $this->process_return( $order, $query );
+	}
+
+	private function process_return( $order, $query ) {
+		$nsu = $this->field( $query, 'order_nsu' );
+		$tx = $this->field( $query, 'transaction_nsu' );
+		$slug = $this->field( $query, 'slug' );
+		if ( ( '' === $nsu || hash_equals( (string) $order->get_meta( '_infinitepay_order_nsu' ), $nsu ) ) && $tx && $slug ) {
+			if ( ! $this->confirm_payment( $order, $tx, $slug ) && ! $order->is_paid() ) $this->schedule_retry( $order->get_id(), $tx, $slug, 0 );
+		}
+		wp_safe_redirect( $this->get_return_url( $order ), 303 );
+		exit;
+	}
+
+	private function process_webhook() {
+		$query = wp_unslash( $_GET );
+        $raw = file_get_contents( 'php://input', false, null, 0, 65537 );
+        if ( false === $raw || strlen( $raw ) > 65536 ) wp_send_json( array( 'success' => false ), 413 );
+        $payload = json_decode( $raw, true );
+        $order = wc_get_order( absint( $this->field( $query, 'order_id' ) ) );
+        if ( ! $this->valid_order( $order ) ) wp_send_json( array( 'success' => false ), 403 );
+        $token = (string) $order->get_meta( '_infinitepay_webhook_token' );
+        // Links anteriores à atualização continuam válidos sem regenerar a cobrança.
+        $provided = $this->field( $query, $token ? 'token' : 'key' );
+        if ( ! $provided || ! hash_equals( $token ?: $order->get_order_key(), $provided ) ) wp_send_json( array( 'success' => false ), 403 );
+		if ( ! $order || ! is_array( $payload ) || ! hash_equals( (string) $order->get_meta( '_infinitepay_order_nsu' ), $this->field( $payload, 'order_nsu' ) ) ) {
+			wp_send_json( array( 'success' => false ), 400 );
+		}
+		$tx = $this->field( $payload, 'transaction_nsu' );
+		$slug = $this->field( $payload, 'invoice_slug' ) ?: $this->field( $payload, 'slug' );
+		if ( ! $tx || ! $slug ) wp_send_json( array( 'success' => false ), 400 );
+		$ok = $this->confirm_payment( $order, $tx, $slug );
+		wp_send_json( array( 'success' => $ok ), $ok ? 200 : 503 );
+	}
+
+	private function schedule_retry( $id, $tx, $slug, $attempt ) {
+		$delays = array( 15, 45, 120, 300, 900 );
+		if ( ! isset( $delays[ $attempt ] ) ) return;
+        // Uma cadeia de tentativas por pedido, sem fila ilimitada de identificadores enviados.
+        if ( 0 === $attempt ) {
+            $key = 'wc_ip_retry_' . absint( $id );
+            if ( get_transient( $key ) ) return;
+            set_transient( $key, 1, 1800 );
+        }
+		$args = array( (int) $id, $tx, $slug, $attempt + 1 );
+		if ( function_exists( 'as_schedule_single_action' ) ) {
+			as_schedule_single_action( time() + $delays[ $attempt ], 'wc_infinitepay_retry', $args, 'infinitepay', true );
+		} elseif ( ! wp_next_scheduled( 'wc_infinitepay_retry', $args ) ) {
+			wp_schedule_single_event( time() + $delays[ $attempt ], 'wc_infinitepay_retry', $args );
+		}
+	}
+
+	public function retry_payment( $id, $tx, $slug, $attempt ) {
+		$order = wc_get_order( $id );
+		if ( ! $this->valid_order( $order ) || $order->is_paid() || $order->has_status( array( 'cancelled', 'refunded' ) ) ) return;
+		if ( ! $this->confirm_payment( $order, $tx, $slug ) ) $this->schedule_retry( $id, $tx, $slug, (int) $attempt );
+	}
+
+	private function cents( $value ) {
+		return ( is_int( $value ) || ( is_string( $value ) && ctype_digit( $value ) && strlen( $value ) < 15 ) ) && $value >= 0 ? (int) $value : -1;
+	}
+
+	protected function confirm_payment( $order, $tx, $slug ) {
+		if ( ! $this->valid_order( $order ) || ! $tx || ! $slug || ! $this->lock( $order->get_id() ) ) return false;
+		$id = $order->get_id();
+		try {
+			$order = wc_get_order( $id );
+			if ( ! $this->valid_order( $order ) ) return false;
+			if ( $order->is_paid() && hash_equals( (string) $order->get_transaction_id(), $tx ) ) return true;
+            $expected_slug = (string) $order->get_meta( '_infinitepay_expected_slug' );
+            if ( $expected_slug && ! hash_equals( $expected_slug, $slug ) ) {
+                $this->security_alert( $order, 'slug divergente' );
+                return false;
+            }
+            // Limita consultas por pedido, inclusive entre retorno, webhook e retries.
+            $rate_key = 'wc_ip_check_' . $id;
+            if ( get_transient( $rate_key ) ) return false;
+            set_transient( $rate_key, 1, 10 );
+			$handle = (string) $order->get_meta( '_infinitepay_handle' ) ?: $this->handle;
+			$api = new WC_InfinitePay_API( $handle, $this->api_key, array( $this, 'log' ) );
+			$result = $api->payment_check( (string) $order->get_meta( '_infinitepay_order_nsu' ), $tx, $slug );
+			if ( is_wp_error( $result ) || true !== ( $result['success'] ?? false ) || true !== ( $result['paid'] ?? false ) ) {
+				$this->log( 'Pagamento ainda não confirmado; pedido ' . $id );
+				return false;
+			}
+			$expected = (int) round( (float) $order->get_total() * 100 );
+			$amount = $this->cents( $result['amount'] ?? null );
+			$paid = $this->cents( $result['paid_amount'] ?? null );
+			// A taxa repassada pode aumentar paid_amount; amount deve ser o valor original.
+			if ( $expected <= 0 || $amount !== $expected || $amount !== (int) $order->get_meta( '_infinitepay_link_total' ) || $paid < $amount || $order->is_paid() || $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
+				$alert = hash( 'sha256', $expected . ':' . $amount );
+				if ( $alert !== $order->get_meta( '_infinitepay_review' ) ) {
+					$order->add_order_note( 'InfinitePay: pagamento localizado, mas o pedido requer conferência manual (valor divergente, pedido encerrado ou pagamento adicional). Não houve baixa automática.' );
+					$order->update_meta_data( '_infinitepay_review', $alert );
+					$order->save();
+				}
+				return false;
+			}
+            // Reserva persistente e atômica: uma transação não pode quitar dois pedidos.
+            // Verifica também pedidos anteriores à versão 1.2.2 pelo CRUD do WooCommerce.
+            $matches = wc_get_orders( array( 'transaction_id' => $tx, 'limit' => 2, 'return' => 'objects' ) );
+            foreach ( $matches as $match ) {
+                if ( (int) $match->get_id() !== (int) $id && hash_equals( (string) $match->get_transaction_id(), $tx ) ) {
+                    $this->security_alert( $order, 'transação vinculada a outro pedido' );
+                    return false;
+                }
+            }
+            $claim = 'wc_ip_tx_' . hash( 'sha256', $tx );
+            if ( ! $this->reserve_transaction( $claim, $id ) ) {
+                $this->security_alert( $order, 'transação já reservada' );
+                return false;
+            }
+			$method = $this->field( $result, 'capture_method' );
+			$installments = absint( $result['installments'] ?? 0 );
+			$order->update_meta_data( '_infinitepay_transaction_nsu', $tx );
+			$order->update_meta_data( '_infinitepay_slug', $slug );
+			$order->update_meta_data( '_infinitepay_capture_method', $method );
+			$order->update_meta_data( '_infinitepay_paid_amount', $paid );
+			$order->update_meta_data( '_infinitepay_installments', $installments );
+			$order->save();
+			$order->payment_complete( $tx );
+			if ( ! $order->is_paid() ) return false;
+			$order->add_order_note( sprintf( 'InfinitePay: pagamento confirmado. Meio: %s. Valor da cobrança: R$ %s. Valor pago: R$ %s. Parcelas: %d.', 'pix' === $method ? 'Pix' : ( 'credit_card' === $method ? 'Cartão' : 'Não informado' ), number_format( $amount / 100, 2, ',', '.' ), number_format( $paid / 100, 2, ',', '.' ), $installments ) );
+			return true;
+		} finally {
+			$this->unlock( $id );
+		}
+	}
+
+    private function reserve_transaction( $claim, $id ) {
+        global $wpdb;
+        // INSERT IGNORE não sobrescreve o proprietário em caso de concorrência.
+        // Não usar cache de opções para esta reserva de segurança.
+        $insert = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $claim, (string) $id ) );
+        if ( false === $insert ) return false;
+        $owner = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $claim ) );
+        return (string) $owner === (string) $id;
+    }
+
+    private function security_alert( $order, $reason ) {
+        // Um aviso por motivo para evitar inundar notas do pedido.
+        $key = '_infinitepay_alert_' . md5( $reason );
+        if ( ! $order->get_meta( $key ) ) {
+            $order->add_order_note( 'InfinitePay: alerta de segurança (' . $reason . '). Nenhuma baixa automática.' );
+            $order->update_meta_data( $key, 1 );
+            $order->save();
+        }
+        $this->log( 'Evento de segurança: ' . $reason . '; pedido ' . $order->get_id() );
+    }
+
+	public function render_confirmation( $id ) {
+		if ( $this->rendered ) return;
+		$order = $this->authorized_order( absint( $id ), $this->field( wp_unslash( $_GET ), 'key' ) );
+		if ( ! $order ) return;
+		$this->rendered = true;
+		$paid = $order->is_paid();
+		$closed = $order->has_status( array( 'cancelled', 'refunded' ) );
+		$state = $paid ? 'paid' : ( $closed ? 'closed' : 'pending' );
+		$endpoint = add_query_arg( 'status', '1', $this->get_callback_url( $order ) );
+		wp_enqueue_style( 'wc-infinitepay-return', WC_INFINITEPAY_URL . 'assets/return.css', array(), WC_INFINITEPAY_VERSION );
+		wp_enqueue_script( 'wc-infinitepay-return', WC_INFINITEPAY_URL . 'assets/js/return.js', array(), WC_INFINITEPAY_VERSION, true );
+		?>
+		<section class="satdz-ip satdz-ip--<?php echo esc_attr( $state ); ?>" data-ip-status="<?php echo esc_url( $endpoint ); ?>" data-ip-state="<?php echo esc_attr( $state ); ?>" aria-live="polite">
+			<span class="satdz-ip__icon" aria-hidden="true"><?php echo $paid ? '✓' : ( $closed ? '!' : '…' ); ?></span>
+			<p class="satdz-ip__brand">INFINITEPAY &middot; PAGAMENTO</p>
+			<h2><?php echo esc_html( $paid ? 'Pagamento aprovado!' : ( $closed ? 'Pagamento não confirmado' : 'Aguardando confirmação do pagamento' ) ); ?></h2>
+			<p><?php echo esc_html( $paid ? 'Obrigado pela sua compra! Seu pagamento foi confirmado e o pedido está registrado em nossa loja.' : ( $closed ? 'Confira a situação do pedido com nossa equipe.' : 'Estamos verificando o pagamento. Se você já pagou, não faça outro pagamento. Esta página verifica automaticamente a confirmação.' ) ); ?></p>
+			<p class="satdz-ip__order">Pedido #<?php echo esc_html( $order->get_order_number() ); ?> &middot; <?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></p>
+			<?php if ( $paid ) : ?>
+			<a class="satdz-ip__button" href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>">Continuar comprando</a>
+			<?php elseif ( ! $closed ) : ?>
+			<button class="satdz-ip__button" type="button" data-ip-refresh>Verificar novamente</button>
+			<p class="satdz-ip__feedback" data-ip-feedback></p>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Monta a lista de itens para a InfinitePay a partir do pedido.
+	 *
+	 * Envia produtos (nome, quantidade, preço unitário), frete e taxas. Como a
+	 * InfinitePay cobra a SOMA dos itens, o resultado é reconciliado ao centavo
+	 * para bater exatamente com o total do pedido (impostos/descontos/arredondamento).
+	 *
+	 * @param WC_Order $order
+	 * @return array
+	 */
+	protected function build_items( $order ) {
+		$items = array();
+		$sum   = 0;
+
+		// Produtos.
+		foreach ( $order->get_items() as $item ) {
+			$qty        = max( 1, (int) $item->get_quantity() );
+			$line_total = (float) $order->get_line_total( $item, true, false ); // com imposto, após desconto, sem arredondar.
+			$unit_cents = max( 0, (int) round( $line_total / $qty * 100 ) );
+
+			if ( $unit_cents === 0 ) {
+				continue;
+			}
+			$items[] = array(
+				'description' => $this->item_desc( $item->get_name() ),
+				'quantity'    => $qty,
+				'price'       => $unit_cents,
+			);
+			$sum += $unit_cents * $qty;
+		}
+
+		// Frete.
+		$shipping = (float) $order->get_shipping_total() + (float) $order->get_shipping_tax();
+		if ( $shipping > 0 ) {
+			$c       = (int) round( $shipping * 100 );
+			$items[] = array(
+				'description' => __( 'Frete', 'wc-infinitepay' ),
+				'quantity'    => 1,
+				'price'       => $c,
+			);
+			$sum += $c;
+		}
+
+		// Taxas adicionais (fees).
+		foreach ( $order->get_fees() as $fee ) {
+			$c = (int) round( ( (float) $fee->get_total() + (float) $fee->get_total_tax() ) * 100 );
+			if ( $c > 0 ) {
+				$items[] = array(
+					'description' => $this->item_desc( $fee->get_name() ),
+					'quantity'    => 1,
+					'price'       => $c,
+				);
+				$sum += $c;
+			}
+		}
+
+		$total_cents = max( 0, (int) round( (float) $order->get_total() * 100 ) );
+
+		// Sem itens itemizáveis (ex.: só desconto) — cai para linha única com o total.
+		if ( empty( $items ) ) {
+			return array(
+				array(
+					'description' => sprintf( __( 'Pedido #%s', 'wc-infinitepay' ), $order->get_order_number() ),
+					'quantity'    => 1,
+					'price'       => $total_cents,
+				),
+			);
+		}
+
+		// Reconcilia a diferença de centavos na última linha para o total bater exatamente.
+		$diff = $total_cents - $sum;
+		if ( 0 !== $diff ) {
+			$last       = count( $items ) - 1;
+			$line_total = $items[ $last ]['price'] * $items[ $last ]['quantity'] + $diff;
+
+			if ( $line_total <= 0 ) {
+				// Defensivo: se algo saiu muito fora, envia linha única com o total.
+				return array(
+					array(
+						'description' => sprintf( __( 'Pedido #%s', 'wc-infinitepay' ), $order->get_order_number() ),
+						'quantity'    => 1,
+						'price'       => $total_cents,
+					),
+				);
+			}
+
+			if ( 1 === $items[ $last ]['quantity'] ) {
+				$items[ $last ]['price'] = $line_total;
+			} else {
+				// Colapsa a última linha para quantidade 1 absorvendo a diferença.
+				$items[ $last ]['description'] .= ' (x' . $items[ $last ]['quantity'] . ')';
+				$items[ $last ]['quantity']     = 1;
+				$items[ $last ]['price']        = $line_total;
+			}
+		}
+
+		return $items;
+	}
+
+	/**
+	 * Normaliza a descrição de um item (sem HTML, limitada em tamanho).
+	 */
+	protected function item_desc( $name ) {
+		$name = trim( wp_strip_all_tags( (string) $name ) );
+		if ( '' === $name ) {
+			$name = __( 'Item', 'wc-infinitepay' );
+		}
+		return function_exists( 'mb_substr' ) ? mb_substr( $name, 0, 120 ) : substr( $name, 0, 120 );
+	}
+
+	/**
+	 * Monta a URL de callback (retorno ou webhook) para um pedido.
+	 */
+	protected function get_callback_url( $order, $webhook = false ) {
+		$args = array(
+			'order_id' => $order->get_id(),
+			'key'      => $order->get_order_key(),
+		);
+		if ( $webhook ) {
+			$args['webhook'] = 1;
+            $token = (string) $order->get_meta( '_infinitepay_webhook_token' );
+            if ( $token ) {
+                unset( $args['key'] );
+                $args['token'] = $token;
+            }
+		}
+		return add_query_arg( $args, WC()->api_request_url( self::CALLBACK ) );
+	}
+
+	/**
+	 * Extrai a URL de checkout da resposta da InfinitePay (tolerante a variações de campo).
+	 */
+	protected function extract_url( $response ) {
+		if ( ! is_array( $response ) ) {
+			return '';
+		}
+		foreach ( array( 'url', 'checkout_url', 'link', 'payment_url' ) as $key ) {
+			if ( ! empty( $response[ $key ] ) && $this->is_checkout_url( $response[ $key ] ) ) {
+				return $response[ $key ];
+			}
+		}
+		// Alguns retornos aninham em "data".
+		if ( ! empty( $response['data'] ) && is_array( $response['data'] ) ) {
+			return $this->extract_url( $response['data'] );
+		}
+		return '';
+	}
+
+	/**
+	 * Extrai o slug do link da resposta ou, em último caso, do último segmento da URL.
+	 */
+	protected function extract_slug( $response, $url = '' ) {
+		if ( is_array( $response ) ) {
+			if ( ! empty( $response['invoice_slug'] ) && is_string( $response['invoice_slug'] ) ) {
+				return sanitize_text_field( $response['invoice_slug'] );
+			}
+			if ( ! empty( $response['slug'] ) && is_string( $response['slug'] ) ) {
+				return sanitize_text_field( $response['slug'] );
+			}
+			if ( ! empty( $response['data']['slug'] ) && is_string( $response['data']['slug'] ) ) {
+				return sanitize_text_field( $response['data']['slug'] );
+			}
+		}
+		if ( $url ) {
+			$path = wp_parse_url( $url, PHP_URL_PATH );
+			if ( $path ) {
+				$segment = basename( untrailingslashit( $path ) );
+				if ( $segment ) {
+					return sanitize_text_field( $segment );
+				}
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Log padronizado.
+	 */
+	public function log( $message ) {
+		if ( $this->debug && isset( $this->logger ) ) {
+			$this->logger->info( $message, array( 'source' => 'infinitepay' ) );
+		}
+	}
+}
