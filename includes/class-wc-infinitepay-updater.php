@@ -5,11 +5,53 @@ defined( 'ABSPATH' ) || exit;
 final class WC_InfinitePay_Updater {
     const REPO = 'https://github.com/diegozanquin86/satdz-infinitepay';
     const API = 'https://api.github.com/repos/diegozanquin86/satdz-infinitepay/releases/latest';
-    const CACHE = 'satdz_infinitepay_release_v1';
+    const CACHE = 'satdz_infinitepay_release_v2';
+    const CHECK_STATUS = 'satdz_infinitepay_check_status';
 
     public static function init() {
         add_filter( 'update_plugins_github.com', array( __CLASS__, 'update' ), 10, 4 );
         add_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_download' ), 10, 4 );
+        add_filter( 'plugin_action_links_' . plugin_basename( WC_INFINITEPAY_FILE ), array( __CLASS__, 'action_link' ) );
+        add_filter( 'network_admin_plugin_action_links_' . plugin_basename( WC_INFINITEPAY_FILE ), array( __CLASS__, 'action_link' ) );
+        add_action( 'admin_post_satdz_infinitepay_check_update', array( __CLASS__, 'manual_check' ) );
+        add_action( 'admin_notices', array( __CLASS__, 'notice' ) );
+        add_action( 'network_admin_notices', array( __CLASS__, 'notice' ) );
+    }
+
+    public static function action_link( $links ) {
+        if ( current_user_can( 'update_plugins' ) ) {
+            $url = wp_nonce_url( admin_url( 'admin-post.php?action=satdz_infinitepay_check_update' ), 'satdz_infinitepay_check_update' );
+            $links[] = '<a href="' . esc_url( $url ) . '">Verificar atualização agora</a>';
+        }
+        return $links;
+    }
+
+    public static function manual_check() {
+        if ( ! current_user_can( 'update_plugins' ) ) wp_die( 'Sem permissão.', '', array( 'response' => 403 ) );
+        check_admin_referer( 'satdz_infinitepay_check_update' );
+        // Limpa somente metadados de atualização, nunca dados ou configurações do pagamento.
+        delete_site_transient( self::CACHE );
+        delete_site_transient( 'update_plugins' );
+        self::release();
+        wp_update_plugins();
+        $url = is_multisite() ? network_admin_url( 'plugins.php' ) : admin_url( 'plugins.php' );
+        wp_safe_redirect( add_query_arg( 'satdz_update_checked', '1', $url ) );
+        exit;
+    }
+
+    public static function notice() {
+        if ( ! current_user_can( 'update_plugins' ) || ! function_exists( 'get_current_screen' ) ) return;
+        $screen = get_current_screen();
+        if ( ! $screen || 'plugins' !== $screen->base ) return;
+        if ( empty( $_GET['satdz_update_checked'] ) ) return;
+        $status = get_site_transient( self::CHECK_STATUS );
+        if ( ! is_array( $status ) || empty( $status['checked'] ) ) return;
+        $version = $status['version'] ?? '';
+        $message = $version
+            ? sprintf( 'SATDZ InfinitePay — instalada: %s | GitHub: %s | %s', WC_INFINITEPAY_VERSION, $version, version_compare( $version, WC_INFINITEPAY_VERSION, '>' ) ? 'Nova versão disponível.' : 'Nenhuma versão mais recente.' )
+            : 'SATDZ InfinitePay — não foi possível localizar uma release estável válida no GitHub. Confira a conexão e tente novamente.';
+        $message .= ' Última consulta: ' . wp_date( 'd/m/Y H:i:s', (int) $status['checked'] );
+        echo '<div class="notice ' . ( $version ? 'notice-info' : 'notice-warning' ) . ' is-dismissible"><p>' . esc_html( $message ) . '</p></div>';
     }
 
     // Aceita somente uma release estável, com ZIP instalável e digest publicado pelo GitHub.
@@ -33,7 +75,8 @@ final class WC_InfinitePay_Updater {
         if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
             $release = self::parse( json_decode( wp_remote_retrieve_body( $response ), true ) );
         }
-        set_site_transient( self::CACHE, $release ?: array(), $release ? HOUR_IN_SECONDS : 10 * MINUTE_IN_SECONDS );
+        set_site_transient( self::CACHE, $release ?: array(), $release ? 15 * MINUTE_IN_SECONDS : 5 * MINUTE_IN_SECONDS );
+        set_site_transient( self::CHECK_STATUS, array( 'checked' => time(), 'version' => $release ? $release['version'] : '' ), DAY_IN_SECONDS );
         return $release;
     }
 
