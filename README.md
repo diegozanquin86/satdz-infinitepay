@@ -2,13 +2,15 @@
 
 Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
 
-**Versão:** 1.2.4 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+**Versão:** 1.2.5 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
 
 ## Instalação
 
 Instale o ZIP do plugin em Plugins > Adicionar plugin > Enviar plugin. Em WooCommerce > Configurações > Pagamentos > InfinitePay, informe sua InfiniteTag e, opcionalmente, a chave API. Não publique credenciais, wp-config.php, banco de dados ou logs.
 
 Requisitos declarados: WordPress 6.0+, WooCommerce 6.0+, PHP 7.4+, HTTPS e MySQL/MariaDB com GET_LOCK. Teste a compatibilidade com sua instalação antes de uso real. Exclua checkout, retorno e webhook do cache. Mantenha Action Scheduler/WP-Cron ativos.
+
+Em WooCommerce > Configurações > Pagamentos > InfinitePay, escolha se a InfinitePay deve solicitar o endereço de entrega. Para dispensá-lo explicitamente em novas cobranças, selecione Não solicitar novamente e configure uma API Key válida. Sem chave, vale o painel da InfinitePay. Campos de segurança do cartão podem continuar sendo exigidos.
 
 ## Segurança
 
