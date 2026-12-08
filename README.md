@@ -2,7 +2,7 @@
 
 Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
 
-**Versão:** 1.2.3 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+**Versão:** 1.2.4 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
 
 ## Instalação
 
