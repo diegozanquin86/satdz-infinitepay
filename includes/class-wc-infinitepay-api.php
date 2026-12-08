@@ -52,6 +52,9 @@ class WC_InfinitePay_API {
 
 		if ( '' !== $this->api_key ) {
 			$body['options'] = array( 'single_payment' => true );
+			if ( isset( $args['require_delivery_address'] ) && is_bool( $args['require_delivery_address'] ) ) {
+				$body['options']['require_delivery_address'] = $args['require_delivery_address'];
+			}
 		}
 		return $this->request( 'POST', '/links', $body );
 	}
