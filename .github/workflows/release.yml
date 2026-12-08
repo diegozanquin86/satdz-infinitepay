@@ -1,0 +1,50 @@
+name: Publicar SATDZ InfinitePay
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Verificar versao e arquivos
+        run: |
+          VERSION=$(sed -nE 's/^[[:space:]]*\* Version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p' wc-infinitepay.php)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          test -f includes/class-wc-infinitepay-updater.php
+          test -f includes/class-wc-infinitepay-api.php
+          test -f includes/class-wc-infinitepay-gateway.php
+          test -f assets/return.css
+          grep -F "'WC_INFINITEPAY_VERSION', '$VERSION'" wc-infinitepay.php
+          grep -F "Stable tag: $VERSION" readme.txt
+
+      - name: Validar PHP
+        run: |
+          find . -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Criar ZIP
+        run: |
+          mkdir -p build/wc-infinitepay
+          cp -r assets includes build/wc-infinitepay/
+          cp wc-infinitepay.php index.php readme.txt README.md LICENSE.txt SECURITY.md build/wc-infinitepay/
+          cd build
+          zip -r "../SATDZ-InfinitePay-${VERSION}.zip" wc-infinitepay
+
+      - name: Publicar versao
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v${VERSION}" \
+            "SATDZ-InfinitePay-${VERSION}.zip" \
+            --target "$GITHUB_SHA" \
+            --title "SATDZ InfinitePay ${VERSION}" \
+            --generate-notes
