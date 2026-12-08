@@ -1,2 +1,33 @@
-# satdz-infinitepay
-Plugin InfinitePay para WooCommerce com atualizações automáticas.
+# SATDZ InfinitePay para WooCommerce
+
+Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
+
+**Versão:** 1.2.3 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+
+## Instalação
+
+Instale o ZIP do plugin em Plugins > Adicionar plugin > Enviar plugin. Em WooCommerce > Configurações > Pagamentos > InfinitePay, informe sua InfiniteTag e, opcionalmente, a chave API. Não publique credenciais, wp-config.php, banco de dados ou logs.
+
+Requisitos declarados: WordPress 6.0+, WooCommerce 6.0+, PHP 7.4+, HTTPS e MySQL/MariaDB com GET_LOCK. Teste a compatibilidade com sua instalação antes de uso real. Exclua checkout, retorno e webhook do cache. Mantenha Action Scheduler/WP-Cron ativos.
+
+## Segurança
+
+A aprovação depende de consulta à API e verificação de valores, nunca apenas do retorno do navegador. Novos links usam referência única e token de webhook; a reserva de transação é persistente por instalação. A chave opcional pode ser definida no wp-config.php pela constante `WC_INFINITEPAY_API_KEY`, que prevalece sobre a configuração do painel. Nunca compartilhe esse arquivo. Links antigos mantêm sua autenticação original. Não há estorno automático. Consulte [SECURITY.md](SECURITY.md).
+
+## Antes de usar em produção
+
+Teste Pix e cartão, retorno aprovado, webhook sem retorno, pagamentos divergentes, notificações repetidas, transações reutilizadas, links anteriores à atualização e funcionamento com HPOS e checkout clássico/em blocos. Não houve teste real de pagamento nesta revisão.
+
+Documentação da API: https://www.infinitepay.io/checkout-documentacao
+
+Mais informações e histórico: [readme.txt](readme.txt).
+
+## Licença
+
+GPL-2.0-or-later. Consulte [LICENSE.txt](LICENSE.txt). Créditos da base original preservados. InfinitePay e WooCommerce são marcas de seus respectivos titulares; este projeto não é afiliado a eles.
+
+## Atualizações pelo GitHub
+
+Repositório esperado: https://github.com/diegozanquin86/satdz-infinitepay (público). Ative as atualizações automáticas na lista de plugins do WordPress, se desejar. O WordPress verifica periodicamente novas versões; depende de WP-Cron e acesso HTTPS ao GitHub.
+
+Para publicar, incremente o cabeçalho Version, a constante WC_INFINITEPAY_VERSION e Stable tag; teste; crie uma release estável com tag `vX.Y.Z` e anexe o ZIP `SATDZ-InfinitePay-X.Y.Z.zip`, contendo a pasta `wc-infinitepay/` na raiz. O asset deve ter digest SHA-256 disponibilizado pela API do GitHub. Não use o ZIP automático do código-fonte. Rascunhos e pré-releases são ignorados. Recomenda-se exigir 2FA, proteger a conta e usar releases imutáveis. Não publique versões sem testes.
