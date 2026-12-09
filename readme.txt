@@ -1,10 +1,11 @@
-=== InfinitePay para WooCommerce ===
+=== Gateway de Pagamentos para InfinitePay e WooCommerce ===
 Contributors: flavio
 Tags: woocommerce, infinitepay, pix, pagamento, checkout
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.3.7
+Stable tag: 1.4.0
 License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
 Meio de pagamento InfinitePay (Checkout Integrado) para WooCommerce, com Pix e cartão em até 12x.
 
@@ -24,9 +25,13 @@ Checkout Integrado (redirecionamento). O fluxo é:
 4. O pagamento é confirmado de forma segura no servidor via POST /payment_check e,
    opcionalmente, via webhook. Só então o pedido é marcado como "Processando/Concluído".
 
+== Serviços externos ==
+
+Este plugin independente utiliza o serviço de pagamentos InfinitePay quando o lojista ativa e configura o meio de pagamento. É necessária uma conta InfinitePay. A criação e confirmação de cobranças usam https://api.checkout.infinitepay.io (POST /links e POST /payment_check). São enviados identificador da loja, referência do pedido, itens, valores, URLs de retorno e webhook, nome, e-mail e telefone disponíveis do comprador; endereço é enviado se o lojista habilitar o preenchimento opcional. A chave API, se configurada, autentica as chamadas. O comprador é redirecionado ao checkout hospedado, onde informa os dados de pagamento. O plugin não coleta dados do cartão. A InfinitePay processa os dados e pode enviar notificações de pagamento ao site. O serviço está sujeito aos termos e tarifas da InfinitePay. Consulte https://www.infinitepay.io/checkout-documentacao e https://www.infinitepay.io/ para documentação e acesso às políticas e termos do serviço. Informe o compartilhamento na política de privacidade da loja.
+
 == Instalação ==
 
-1. Copie a pasta `wc-infinitepay` para `wp-content/plugins/`.
+1. Copie a pasta `gateway-de-pagamentos-para-infinitepay-e-woocommerce` para `wp-content/plugins/`.
 2. Ative o plugin em "Plugins".
 3. Vá em WooCommerce > Configurações > Pagamentos > InfinitePay.
 4. Ative, informe sua InfiniteTag (handle, sem o "$") e salve.
@@ -54,6 +59,9 @@ e o payment_check no retorno continuam funcionando).
 * Ative "Logs de depuração" e veja em WooCommerce > Status > Logs (fonte: infinitepay).
 
 == Changelog ==
+
+= 1.4.0 =
+* Edição candidata ao WordPress.org: nome e domínio de tradução próprios, remoção do atualizador externo e documentação do serviço de pagamento. Não instalar simultaneamente com a edição GitHub. Testes de compatibilidade e revisão pendentes.
 
 = 1.3.7 =
 * Alternativa de atualização em página dedicada do WordPress, sem depender da resposta AJAX da lista de plugins. Exibe versão lida do disco na consulta manual. Mantém validação SHA-256 e atualização automática nativa. Causa da falha intermitente no AJAX ainda não confirmada; testar versões consecutivas e saltos.
@@ -101,7 +109,7 @@ e o payment_check no retorno continuam funcionando).
 * Versão de validação da atualização pelo GitHub, sem alterações no fluxo de pagamento.
 
 = 1.2.3 =
-* Atualizações nativas do WordPress a partir de releases estáveis do GitHub, com verificação SHA-256.
+* Edição GitHub anterior: atualizações a partir de releases estáveis do GitHub, com verificação SHA-256.
 * Atualização automática opcional pelo painel Plugins; requer repositório público e ZIP instalável publicado.
 
 = 1.2.2 =
