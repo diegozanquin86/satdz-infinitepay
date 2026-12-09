@@ -4,6 +4,34 @@ Integração comunitária, independente e não oficial da InfinitePay com o WooC
 
 **Versão:** 1.3.0 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
 
+## Novidades da versão 1.3.0
+
+- Desconto percentual exclusivo para Pix, configurável no WooCommerce (0% desativa).
+- Autorização do desconto registrada por pedido, sem depender de alterações posteriores na configuração.
+- Conferência do valor original e do valor efetivamente pago pela API da InfinitePay.
+- Registro do desconto aplicado para conciliação financeira. O total original do pedido permanece inalterado.
+- Pagamentos divergentes permanecem sujeitos a revisão manual.
+
+**Atenção:** recurso desativado por padrão. Requer API Key e Pix disponível. A conciliação com desconto ainda precisa de teste real antes do uso em produção.
+
+## Histórico das melhorias SATDZ
+
+| Versão | Melhorias |
+| --- | --- |
+| 1.3.0 | Desconto Pix opcional e validação do desconto autorizado. |
+| 1.2.9 | Configuração de taxas de parcelamento, Pix, validade do link e limpeza de cache após atualização. |
+| 1.2.8 | Preenchimento de endereço de cobrança em pedidos virtuais e diagnóstico de endereço. |
+| 1.2.7 | Preenchimento opcional do endereço de entrega e logs sem valores de endereço ou chave API. |
+| 1.2.6 | Botão de verificação imediata de atualizações e cache reduzido para 15 minutos. |
+| 1.2.5 | Controle da etapa de endereço de entrega por link. |
+| 1.2.4 | Versão de teste da atualização pelo GitHub. |
+| 1.2.3 | Atualizações nativas do WordPress pelo GitHub com verificação SHA-256. |
+| 1.2.2 | Token de webhook, referência única, proteção contra reutilização de transações e alertas de segurança. |
+| 1.2.1 | Identificação de Diego ZANQUIN como mantenedor da adaptação. |
+| 1.2.0 | Tela de confirmação, retorno à loja e reforço da validação de pagamento. |
+
+Histórico detalhado: [readme.txt](readme.txt). Downloads: [Releases](https://github.com/diegozanquin86/satdz-infinitepay/releases).
+
 ## Instalação
 
 Instale o ZIP do plugin em Plugins > Adicionar plugin > Enviar plugin. Em WooCommerce > Configurações > Pagamentos > InfinitePay, informe sua InfiniteTag e, opcionalmente, a chave API. Não publique credenciais, wp-config.php, banco de dados ou logs.
