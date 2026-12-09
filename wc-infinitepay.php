@@ -1,14 +1,13 @@
 <?php
 /**
- * Plugin Name: Gateway de Pagamentos para InfinitePay e WooCommerce
+ * Plugin Name: SATDZ Payment Gateway for WooCommerce
  * Description: Meio de pagamento InfinitePay (Checkout Integrado) para WooCommerce. Redireciona o cliente para o checkout da InfinitePay e confirma o pagamento de volta na loja.
  * Version:     1.4.0
  * Author:      Diego ZANQUIN
  * Author URI:  https://satdzz.com.br
  * License:     GPLv2 or later
  * Crédito da base original: Flavio.
- * Text Domain: gateway-de-pagamentos-para-infinitepay-e-woocommerce
- * Domain Path: /languages
+ * Text Domain: satdz-payment-gateway
  * Requires Plugins: woocommerce
  * WC requires at least: 6.0
  * Requires PHP: 7.4
@@ -34,7 +33,7 @@ function wc_infinitepay_init() {
 	if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
 		add_action( 'admin_notices', function () {
 			echo '<div class="notice notice-error"><p>';
-			esc_html_e( 'O plugin "InfinitePay para WooCommerce" requer o WooCommerce ativo.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' );
+			esc_html_e( 'O plugin "InfinitePay para WooCommerce" requer o WooCommerce ativo.', 'satdz-payment-gateway' );
 			echo '</p></div>';
 		} );
 		return;
@@ -61,7 +60,6 @@ function wc_infinitepay_init() {
 	add_action( 'woocommerce_thankyou_infinitepay', function ( $id ) { wc_infinitepay_gateway()->render_confirmation( $id ); }, 5 );
 	add_action( 'wc_infinitepay_retry', function ( $id, $tx, $slug, $attempt ) { wc_infinitepay_gateway()->retry_payment( $id, $tx, $slug, $attempt ); }, 10, 4 );
 
-	load_plugin_textdomain( 'gateway-de-pagamentos-para-infinitepay-e-woocommerce', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 }
 
 /**
@@ -69,7 +67,7 @@ function wc_infinitepay_init() {
  */
 add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), function ( $links ) {
 	$url = admin_url( 'admin.php?page=wc-settings&tab=checkout&section=infinitepay' );
-	array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Configurações', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) . '</a>' );
+	array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Configurações', 'satdz-payment-gateway' ) . '</a>' );
 	return $links;
 } );
 
