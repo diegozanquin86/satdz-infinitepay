@@ -52,6 +52,9 @@ class WC_InfinitePay_API {
 
 		if ( '' !== $this->api_key ) {
 			$body['options'] = array( 'single_payment' => true );
+			if ( isset( $args['pix_discount_bps'] ) && is_int( $args['pix_discount_bps'] ) && $args['pix_discount_bps'] > 0 && $args['pix_discount_bps'] < 10000 ) {
+				$body['options']['discounts'] = array( 'pix' => $args['pix_discount_bps'] / 100 );
+			}
 			if ( isset( $args['assured_installments'] ) && is_int( $args['assured_installments'] ) && $args['assured_installments'] >= 0 && $args['assured_installments'] <= 12 ) {
 				$body['options']['assured_installments'] = $args['assured_installments'];
 			}
