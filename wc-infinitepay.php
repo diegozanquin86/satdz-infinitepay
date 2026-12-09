@@ -2,7 +2,7 @@
 /**
  * Plugin Name: InfinitePay para WooCommerce
  * Description: Meio de pagamento InfinitePay (Checkout Integrado) para WooCommerce. Redireciona o cliente para o checkout da InfinitePay e confirma o pagamento de volta na loja.
- * Version:     1.3.5
+ * Version:     1.3.6
  * Author:      Diego ZANQUIN
  * Author URI:  https://satdzz.com.br
  * License:     GPLv2 or later
@@ -20,7 +20,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WC_INFINITEPAY_VERSION', '1.3.5' );
+define( 'WC_INFINITEPAY_VERSION', '1.3.6' );
 define( 'WC_INFINITEPAY_FILE', __FILE__ );
 define( 'WC_INFINITEPAY_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WC_INFINITEPAY_URL', plugin_dir_url( __FILE__ ) );
