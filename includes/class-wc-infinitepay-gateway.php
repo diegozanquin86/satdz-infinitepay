@@ -95,6 +95,13 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 				),
 				'description' => __( 'Para alterar por link, é necessária uma API Key válida. Sem chave, vale a configuração da conta InfinitePay. Aplica-se a novas cobranças. Dados obrigatórios de segurança do cartão podem continuar sendo solicitados.', 'wc-infinitepay' ),
 			),
+			'prefill_address' => array(
+				'title' => __( 'Preencher endereço automaticamente', 'wc-infinitepay' ),
+				'type' => 'checkbox',
+				'label' => __( 'Enviar endereço de entrega do pedido à InfinitePay', 'wc-infinitepay' ),
+				'default' => 'no',
+				'description' => __( 'Envia os campos disponíveis de pedidos brasileiros com entrega física. Não exige API Key. Informe esse compartilhamento na política de privacidade da loja.', 'wc-infinitepay' ),
+			),
 			'debug'       => array(
 				'title'       => __( 'Logs de depuração', 'wc-infinitepay' ),
 				'type'        => 'checkbox',
@@ -196,6 +203,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			'webhook_url'  => $this->get_callback_url( $order, true ),
 			'items'        => $items,
 			'customer'     => $this->customer( $order ),
+			'address'      => 'yes' === $this->get_option( 'prefill_address', 'no' ) ? $this->delivery_address( $order ) : array(),
 			'require_delivery_address' => in_array( $delivery, array( 'yes', 'no' ), true ) ? 'yes' === $delivery : null,
 		) );
 
@@ -236,6 +244,38 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			'result'   => 'success',
 			'redirect' => $checkout_url,
 		);
+	}
+
+	private function delivery_address( $order ) {
+		if ( ! $order->needs_shipping_address() ) return array();
+		// Use a single address source; never mix shipping and billing fields.
+		$type = $order->get_shipping_address_1() ? 'shipping' : 'billing';
+		$address = $order->get_address( $type );
+		if ( 'BR' !== ( $address['country'] ?? '' ) ) return array();
+		$cep = preg_replace( '/\D/', '', (string) ( $address['postcode'] ?? '' ) );
+		if ( ! preg_match( '/^\d{8}$/D', $cep ) ) return array();
+		$extra = function( $field ) use ( $order, $type, $address ) {
+			$value = $address[$field] ?? '';
+			if ( '' === trim( (string) $value ) ) $value = $order->get_meta( '_' . $type . '_' . $field );
+			return is_scalar( $value ) ? sanitize_text_field( (string) $value ) : '';
+		};
+		$data = array(
+			'cep' => $cep,
+			'street' => sanitize_text_field( $address['address_1'] ?? '' ),
+			'number' => $extra( 'number' ),
+			'neighborhood' => $extra( 'neighborhood' ),
+			'city' => sanitize_text_field( $address['city'] ?? '' ),
+			'state' => sanitize_text_field( $address['state'] ?? '' ),
+			'complement' => sanitize_text_field( $address['address_2'] ?? '' ),
+		);
+		return array_filter( $data, static function( $value ) { return '' !== $value; } );
+	}
+
+	public function admin_options() {
+		if ( in_array( $this->get_option( 'delivery_address', 'inherit' ), array( 'yes', 'no' ), true ) && '' === trim( (string) $this->api_key ) ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'InfinitePay: a configuração de endereço por link exige uma API Key. Sem ela, vale a configuração da conta.', 'wc-infinitepay' ) . '</p></div>';
+		}
+		parent::admin_options();
 	}
 
 	private function customer( $order ) {
