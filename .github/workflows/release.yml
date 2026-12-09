@@ -1,50 +1,30 @@
-name: Publicar SATDZ InfinitePay
-
+name: Preparar ZIP WordPress.org
 on:
   workflow_dispatch:
-
 permissions:
-  contents: write
-
+  contents: read
 jobs:
-  release:
+  package:
+    if: github.ref == 'refs/heads/wordpress-org'
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-
     steps:
-      - name: Baixar codigo
-        uses: actions/checkout@v4
-
-      - name: Verificar versao e arquivos
-        run: |
-          VERSION=$(sed -nE 's/^[[:space:]]*\* Version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p' wc-infinitepay.php)
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          test -f includes/class-wc-infinitepay-updater.php
-          test -f includes/class-wc-infinitepay-api.php
-          test -f includes/class-wc-infinitepay-gateway.php
-          test -f assets/return.css
-          grep -F "'WC_INFINITEPAY_VERSION', '$VERSION'" wc-infinitepay.php
-          grep -F "Stable tag: $VERSION" readme.txt
-
-      - name: Validar PHP
+      - uses: actions/checkout@v4
+      - name: Validar PHP e pacote
         run: |
           find . -name '*.php' -print0 | xargs -0 -n1 php -l
-
-      - name: Criar ZIP
+          test ! -f includes/class-wc-infinitepay-updater.php
+          ! grep -q 'Update URI:' wc-infinitepay.php
+          ! grep -q 'class-wc-infinitepay-updater.php' wc-infinitepay.php
+          grep -F "'WC_INFINITEPAY_VERSION', '1.4.0'" wc-infinitepay.php
+          grep -F "Stable tag: 1.4.0" readme.txt
+      - name: Gerar pacote para revisão
         run: |
-          mkdir -p build/wc-infinitepay
-          cp -r assets includes build/wc-infinitepay/
-          cp wc-infinitepay.php index.php readme.txt README.md LICENSE.txt SECURITY.md build/wc-infinitepay/
+          mkdir -p build/gateway-de-pagamentos-para-infinitepay-e-woocommerce
+          cp -r assets includes build/gateway-de-pagamentos-para-infinitepay-e-woocommerce/
+          cp wc-infinitepay.php index.php readme.txt README.md LICENSE.txt SECURITY.md build/gateway-de-pagamentos-para-infinitepay-e-woocommerce/
           cd build
-          zip -r "../SATDZ-InfinitePay-${VERSION}.zip" wc-infinitepay
-
-      - name: Publicar versao
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "v${VERSION}" \
-            "SATDZ-InfinitePay-${VERSION}.zip" \
-            --target "$GITHUB_SHA" \
-            --title "SATDZ InfinitePay ${VERSION}" \
-            --generate-notes
+          zip -r "../gateway-de-pagamentos-para-infinitepay-e-woocommerce.zip" gateway-de-pagamentos-para-infinitepay-e-woocommerce
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wordpress-org-1.4.0
+          path: gateway-de-pagamentos-para-infinitepay-e-woocommerce.zip
