@@ -19,8 +19,8 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 
 	public function __construct() {
 		$this->id                 = 'infinitepay';
-		$this->method_title       = __( 'InfinitePay', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' );
-		$this->method_description = __( 'Receba pagamentos via Pix e cartão (até 12x) usando o Checkout Integrado da InfinitePay. O cliente é redirecionado para a InfinitePay e retorna à loja após pagar.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' );
+		$this->method_title       = __( 'InfinitePay', 'satdz-payment-gateway' );
+		$this->method_description = __( 'Receba pagamentos via Pix e cartão (até 12x) usando o Checkout Integrado da InfinitePay. O cliente é redirecionado para a InfinitePay e retorna à loja após pagar.', 'satdz-payment-gateway' );
 		$this->has_fields         = false;
 		$this->supports           = array( 'products' );
 
@@ -51,72 +51,72 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 	public function init_form_fields() {
 		$this->form_fields = array(
 			'enabled'     => array(
-				'title'   => __( 'Ativar/Desativar', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'title'   => __( 'Ativar/Desativar', 'satdz-payment-gateway' ),
 				'type'    => 'checkbox',
-				'label'   => __( 'Ativar InfinitePay', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'label'   => __( 'Ativar InfinitePay', 'satdz-payment-gateway' ),
 				'default' => 'no',
 			),
 			'title'       => array(
-				'title'       => __( 'Título', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'title'       => __( 'Título', 'satdz-payment-gateway' ),
 				'type'        => 'text',
-				'description' => __( 'Nome exibido ao cliente no checkout.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
-				'default'     => __( 'InfinitePay (Pix e Cartão)', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'description' => __( 'Nome exibido ao cliente no checkout.', 'satdz-payment-gateway' ),
+				'default'     => __( 'InfinitePay (Pix e Cartão)', 'satdz-payment-gateway' ),
 				'desc_tip'    => true,
 			),
 			'description' => array(
-				'title'       => __( 'Descrição', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'title'       => __( 'Descrição', 'satdz-payment-gateway' ),
 				'type'        => 'textarea',
-				'description' => __( 'Descrição exibida ao cliente no checkout.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
-				'default'     => __( 'Pague com Pix ou cartão de crédito em até 12x pela InfinitePay. Você será redirecionado para concluir o pagamento com segurança.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'description' => __( 'Descrição exibida ao cliente no checkout.', 'satdz-payment-gateway' ),
+				'default'     => __( 'Pague com Pix ou cartão de crédito em até 12x pela InfinitePay. Você será redirecionado para concluir o pagamento com segurança.', 'satdz-payment-gateway' ),
 			),
 			'handle'      => array(
-				'title'       => __( 'InfiniteTag (handle)', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'title'       => __( 'InfiniteTag (handle)', 'satdz-payment-gateway' ),
 				'type'        => 'text',
-				'description' => esc_html__( 'Acesse sua conta InfinitePay e localize a InfiniteTag no canto superior esquerdo. Informe apenas o texto após o símbolo $.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' )
-					. '<br><a href="' . esc_url( 'https://app.infinitepay.io/home' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Abrir painel da InfinitePay', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) . '</a>'
+				'description' => esc_html__( 'Acesse sua conta InfinitePay e localize a InfiniteTag no canto superior esquerdo. Informe apenas o texto após o símbolo $.', 'satdz-payment-gateway' )
+					. '<br><a href="' . esc_url( 'https://app.infinitepay.io/home' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Abrir painel da InfinitePay', 'satdz-payment-gateway' ) . '</a>'
 					. '<br><span style="display:inline-block;max-width:100%;margin:12px 0 4px;padding:14px 18px;border:1px solid #c3c4c7;border-radius:8px;background:#fff;color:#1d2327;">'
 					. '<span style="display:inline-block;vertical-align:middle;width:34px;height:34px;border:3px solid #a6d824;border-radius:50%;background:#242424;margin-right:10px;"></span>'
 					. '<span style="display:inline-block;vertical-align:middle;"><strong style="font-size:16px;background:#e9f6bb;padding:3px 6px;border-radius:4px;">$sua_loja</strong><br><span style="font-size:12px;">Nome da sua empresa</span></span>'
-					. '<br><span style="display:block;margin-top:10px;color:#3858a0;font-weight:600;">&#8593; ' . esc_html__( 'Copie somente sua_loja (sem $)', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) . '</span>'
-					. '<span style="display:block;font-size:11px;color:#50575e;">' . esc_html__( 'Exemplo ilustrativo — use a sua própria InfiniteTag.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) . '</span></span>',
+					. '<br><span style="display:block;margin-top:10px;color:#3858a0;font-weight:600;">&#8593; ' . esc_html__( 'Copie somente sua_loja (sem $)', 'satdz-payment-gateway' ) . '</span>'
+					. '<span style="display:block;font-size:11px;color:#50575e;">' . esc_html__( 'Exemplo ilustrativo — use a sua própria InfiniteTag.', 'satdz-payment-gateway' ) . '</span></span>',
 				'default'     => '',
 				'placeholder' => 'sua_loja',
 				'desc_tip'    => false,
 			),
 			'api_key'     => array(
-				'title'       => __( 'Chave de API (opcional)', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'title'       => __( 'Chave de API (opcional)', 'satdz-payment-gateway' ),
 				'type'        => 'password',
-				'description' => esc_html__( 'Acesse o Checkout Integrado, abra Configurações > API Keys > Nova API Key. Copie a chave completa e cole neste campo.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' )
-					. '<br><a href="' . esc_url( 'https://app.infinitepay.io/external-checkout#configuracoes' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Abrir configurações do Checkout Integrado', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) . '</a>'
+				'description' => esc_html__( 'Acesse o Checkout Integrado, abra Configurações > API Keys > Nova API Key. Copie a chave completa e cole neste campo.', 'satdz-payment-gateway' )
+					. '<br><a href="' . esc_url( 'https://app.infinitepay.io/external-checkout#configuracoes' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Abrir configurações do Checkout Integrado', 'satdz-payment-gateway' ) . '</a>'
 					. '<br><span style="display:inline-block;box-sizing:border-box;width:460px;max-width:100%;margin:12px 0 4px;padding:14px;border:1px solid #c3c4c7;border-radius:8px;background:#f6f7f7;color:#1d2327;">'
 					. '<strong style="font-size:16px;">Checkout Integrado</strong><br><span style="display:block;margin:12px 0;border-bottom:1px solid #dcdcde;padding-bottom:8px;"><span style="color:#646970;">Seus Checkouts &nbsp; Documentação &nbsp; </span><strong>Configurações</strong></span>'
 					. '<span style="display:block;background:#fff;padding:10px;margin:5px 0;border:1px solid #dcdcde;border-radius:6px;">Habilitar Checkout Integrado</span>'
 					. '<span style="display:block;background:#fff;padding:10px;margin:5px 0;border:1px solid #dcdcde;border-radius:6px;">Etapa de endereço</span>'
 					. '<span style="display:block;background:#fff;padding:10px;margin:5px 0;border:1px solid #dcdcde;border-radius:6px;">Meios de pagamento</span>'
 					. '<span style="display:block;background:#fff;padding:12px;margin:5px 0;border:2px solid #72a900;border-radius:6px;"><strong>API Keys &#8592;</strong><br>Gerencie as chaves do Checkout Integrado</span>'
-					. '<span style="display:block;margin-top:8px;font-weight:600;color:#3858a0;">' . esc_html__( 'Abra API Keys e selecione Nova API Key.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) . '</span>'
-					. '<span style="display:block;font-size:11px;">' . esc_html__( 'Exemplo ilustrativo.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) . '</span></span>'
-					. '<br>' . esc_html__( 'Guarde a chave com segurança. Não compartilhe nem publique a chave. Ela é necessária para as configurações avançadas por link. A constante WC_INFINITEPAY_API_KEY no wp-config.php tem prioridade. Enviada no cabeçalho X-Api-Key.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+					. '<span style="display:block;margin-top:8px;font-weight:600;color:#3858a0;">' . esc_html__( 'Abra API Keys e selecione Nova API Key.', 'satdz-payment-gateway' ) . '</span>'
+					. '<span style="display:block;font-size:11px;">' . esc_html__( 'Exemplo ilustrativo.', 'satdz-payment-gateway' ) . '</span></span>'
+					. '<br>' . esc_html__( 'Guarde a chave com segurança. Não compartilhe nem publique a chave. Ela é necessária para as configurações avançadas por link. A constante WC_INFINITEPAY_API_KEY no wp-config.php tem prioridade. Enviada no cabeçalho X-Api-Key.', 'satdz-payment-gateway' ),
 				'default'     => '',
 				'desc_tip'    => false,
 			),
 			'delivery_address' => array(
-				'title'       => __( 'Endereço de entrega na InfinitePay', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'title'       => __( 'Endereço de entrega na InfinitePay', 'satdz-payment-gateway' ),
 				'type'        => 'select',
 				'default'     => 'inherit',
 				'options'     => array(
-					'inherit' => __( 'Usar configuração da InfinitePay', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
-					'no'      => __( 'Não solicitar novamente', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
-					'yes'     => __( 'Solicitar endereço de entrega', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+					'inherit' => __( 'Usar configuração da InfinitePay', 'satdz-payment-gateway' ),
+					'no'      => __( 'Não solicitar novamente', 'satdz-payment-gateway' ),
+					'yes'     => __( 'Solicitar endereço de entrega', 'satdz-payment-gateway' ),
 				),
-				'description' => __( 'Para alterar por link, é necessária uma API Key válida. Sem chave, vale a configuração da conta InfinitePay. Aplica-se a novas cobranças. Dados obrigatórios de segurança do cartão podem continuar sendo solicitados.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'description' => __( 'Para alterar por link, é necessária uma API Key válida. Sem chave, vale a configuração da conta InfinitePay. Aplica-se a novas cobranças. Dados obrigatórios de segurança do cartão podem continuar sendo solicitados.', 'satdz-payment-gateway' ),
 			),
 			'prefill_address' => array(
-				'title' => __( 'Preencher endereço automaticamente', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'title' => __( 'Preencher endereço automaticamente', 'satdz-payment-gateway' ),
 				'type' => 'checkbox',
-				'label' => __( 'Enviar endereço de entrega do pedido à InfinitePay', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'label' => __( 'Enviar endereço de entrega do pedido à InfinitePay', 'satdz-payment-gateway' ),
 				'default' => 'no',
-				'description' => __( 'Envia os campos disponíveis de pedidos brasileiros, usando cobrança quando não houver entrega física. Não exige API Key. Informe esse compartilhamento na política de privacidade da loja.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'description' => __( 'Envia os campos disponíveis de pedidos brasileiros, usando cobrança quando não houver entrega física. Não exige API Key. Informe esse compartilhamento na política de privacidade da loja.', 'satdz-payment-gateway' ),
 			),
 			'assured_installments' => array(
 				'title' => 'Parcelas com taxas assumidas pela loja',
@@ -147,13 +147,13 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 				'description' => 'Desconto somente sobre mercadorias após cupons, sem frete ou taxas adicionais. 0 desativa o desconto por link. Exige API Key e Pix disponível. Aplica-se apenas a novas cobranças. Teste a conciliação antes de usar em produção.',
 			),
 			'debug'       => array(
-				'title'       => __( 'Logs de depuração', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'title'       => __( 'Logs de depuração', 'satdz-payment-gateway' ),
 				'type'        => 'checkbox',
-				'label'       => __( 'Registrar eventos da InfinitePay', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'label'       => __( 'Registrar eventos da InfinitePay', 'satdz-payment-gateway' ),
 				'default'     => 'no',
 				'description' => sprintf(
 					/* translators: %s: caminho dos logs */
-					__( 'Grava logs em %s (WooCommerce › Status › Logs).', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+					__( 'Grava logs em %s (WooCommerce › Status › Logs).', 'satdz-payment-gateway' ),
 					'<code>WooCommerce &gt; Status &gt; Logs</code>'
 				),
 			),
@@ -288,8 +288,9 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		if ( is_wp_error( $response ) ) {
 			$msg = $response->get_error_code();
 			$this->log( 'Falha ao criar link: ' . $msg );
-			wc_add_notice( __( 'Não foi possível iniciar o pagamento na InfinitePay. Tente novamente.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ), 'error' );
-			$order->add_order_note( sprintf( __( 'Erro InfinitePay ao criar link: %s', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ), $msg ) );
+			wc_add_notice( __( 'Não foi possível iniciar o pagamento na InfinitePay. Tente novamente.', 'satdz-payment-gateway' ), 'error' );
+			/* translators: %s: payment API error code. */
+			$order->add_order_note( sprintf( __( 'Erro InfinitePay ao criar link: %s', 'satdz-payment-gateway' ), $msg ) );
 			return array( 'result' => 'failure' );
 		}
 
@@ -297,11 +298,11 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 
 		if ( ! $checkout_url ) {
 			$this->log( 'Resposta sem URL de checkout válida.' );
-			wc_add_notice( __( 'A InfinitePay não retornou o link de pagamento. Tente novamente.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ), 'error' );
+			wc_add_notice( __( 'A InfinitePay não retornou o link de pagamento. Tente novamente.', 'satdz-payment-gateway' ), 'error' );
 			return array( 'result' => 'failure' );
 		}
 
-		$order->update_status( 'pending', __( 'Aguardando pagamento na InfinitePay.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) );
+		$order->update_status( 'pending', __( 'Aguardando pagamento na InfinitePay.', 'satdz-payment-gateway' ) );
 		$order->update_meta_data( '_infinitepay_order_nsu', $nsu );
 		$order->update_meta_data( '_infinitepay_checkout_url', $checkout_url );
 		$order->update_meta_data( '_infinitepay_link_total', $total_cents );
@@ -351,7 +352,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 
 	public function admin_options() {
 		if ( '' === trim( (string) $this->api_key ) && ( in_array( $this->get_option( 'delivery_address', 'inherit' ), array( 'yes', 'no' ), true ) || 'inherit' !== $this->get_option( 'assured_installments', 'inherit' ) || 'inherit' !== $this->get_option( 'pix_enabled', 'inherit' ) || 'inherit' !== $this->get_option( 'link_validity', 'inherit' ) ) ) {
-			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'InfinitePay: as configurações avançadas por link exigem uma API Key. Sem ela, vale a configuração da conta.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) . '</p></div>';
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'InfinitePay: as configurações avançadas por link exigem uma API Key. Sem ela, vale a configuração da conta.', 'satdz-payment-gateway' ) . '</p></div>';
 		}
 		parent::admin_options();
 	}
@@ -382,11 +383,13 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 
 	private function lock( $id ) {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic payment lock or transaction reservation requires an uncached database operation.
 		return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $this->lock_name( $id ) ) );
 	}
 
 	private function unlock( $id ) {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic payment lock or transaction reservation requires an uncached database operation.
 		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $this->lock_name( $id ) ) );
 	}
 
@@ -406,10 +409,11 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 
 	public function handle_callback() {
 		nocache_headers();
-		$method = strtoupper( $_SERVER['REQUEST_METHOD'] ?? 'GET' );
+		$method = strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) ) );
 		if ( 'POST' === $method ) {
 			$this->process_webhook();
 		} elseif ( 'GET' === $method ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- External payment return/webhook uses order key or unique token and server-side payment verification, not a WordPress session nonce.
 			$query = wp_unslash( $_GET );
 			$order = $this->authorized_order( absint( $this->field( $query, 'order_id' ) ), $this->field( $query, 'key' ) );
 			if ( '1' === $this->field( $query, 'status' ) ) {
@@ -425,6 +429,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 	// New links return directly to WooCommerce's own order-received page.
 	public function maybe_process_return() {
 		if ( ! is_order_received_page() ) return;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- External payment return/webhook uses order key or unique token and server-side payment verification, not a WordPress session nonce.
 		$query = wp_unslash( $_GET );
 		$order = $this->authorized_order( absint( get_query_var( 'order-received' ) ), $this->field( $query, 'key' ) );
 		// WooCommerce may use a customized endpoint name.
@@ -450,6 +455,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 	}
 
 	private function process_webhook() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- External payment return/webhook uses order key or unique token and server-side payment verification, not a WordPress session nonce.
 		$query = wp_unslash( $_GET );
         $raw = file_get_contents( 'php://input', false, null, 0, 65537 );
         if ( false === $raw || strlen( $raw ) > 65536 ) wp_send_json( array( 'success' => false ), 413 );
@@ -579,8 +585,10 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
         global $wpdb;
         // INSERT IGNORE não sobrescreve o proprietário em caso de concorrência.
         // Não usar cache de opções para esta reserva de segurança.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic payment lock or transaction reservation requires an uncached database operation.
         $insert = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $claim, (string) $id ) );
         if ( false === $insert ) return false;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic payment lock or transaction reservation requires an uncached database operation.
         $owner = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $claim ) );
         return (string) $owner === (string) $id;
     }
@@ -598,6 +606,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 
 	public function render_confirmation( $id ) {
 		if ( $this->rendered ) return;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- External payment return/webhook uses order key or unique token and server-side payment verification, not a WordPress session nonce.
 		$order = $this->authorized_order( absint( $id ), $this->field( wp_unslash( $_GET ), 'key' ) );
 		if ( ! $order ) return;
 		$this->rendered = true;
@@ -660,7 +669,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		if ( $shipping > 0 ) {
 			$c       = (int) round( $shipping * 100 );
 			$items[] = array(
-				'description' => __( 'Frete', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ),
+				'description' => __( 'Frete', 'satdz-payment-gateway' ),
 				'quantity'    => 1,
 				'price'       => $c,
 			);
@@ -686,7 +695,8 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		if ( empty( $items ) ) {
 			return array(
 				array(
-					'description' => sprintf( __( 'Pedido #%s', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ), $order->get_order_number() ),
+					/* translators: %s: WooCommerce order number. */
+					'description' => sprintf( __( 'Pedido #%s', 'satdz-payment-gateway' ), $order->get_order_number() ),
 					'quantity'    => 1,
 					'price'       => $total_cents,
 				),
@@ -703,7 +713,8 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 				// Defensivo: se algo saiu muito fora, envia linha única com o total.
 				return array(
 					array(
-						'description' => sprintf( __( 'Pedido #%s', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ), $order->get_order_number() ),
+						/* translators: %s: WooCommerce order number. */
+						'description' => sprintf( __( 'Pedido #%s', 'satdz-payment-gateway' ), $order->get_order_number() ),
 						'quantity'    => 1,
 						'price'       => $total_cents,
 					),
@@ -729,7 +740,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 	protected function item_desc( $name ) {
 		$name = trim( wp_strip_all_tags( (string) $name ) );
 		if ( '' === $name ) {
-			$name = __( 'Item', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' );
+			$name = __( 'Item', 'satdz-payment-gateway' );
 		}
 		return function_exists( 'mb_substr' ) ? mb_substr( $name, 0, 120 ) : substr( $name, 0, 120 );
 	}
