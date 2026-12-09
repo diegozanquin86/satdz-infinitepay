@@ -2,7 +2,11 @@
 
 Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
 
-**Versão:** 1.3.2 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+**Versão:** 1.3.3 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+
+## Novidades da versão 1.3.3
+
+- Versão de teste para verificar a conclusão da atualização a partir da 1.3.2, sem alterações no processamento de pagamentos ou no atualizador.
 
 ## Novidades da versão 1.3.2
 
@@ -30,6 +34,7 @@ Integração comunitária, independente e não oficial da InfinitePay com o WooC
 
 | Versão | Melhorias |
 | --- | --- |
+| 1.3.3 | Teste de atualização a partir da 1.3.2. |
 | 1.3.2 | Revisão da sincronização de versões e cache do atualizador. |
 | 1.3.1 | Desconto Pix sem desconto no frete ou taxas adicionais. |
 | 1.3.0 | Desconto Pix opcional e validação do desconto autorizado. |
