@@ -52,6 +52,15 @@ class WC_InfinitePay_API {
 
 		if ( '' !== $this->api_key ) {
 			$body['options'] = array( 'single_payment' => true );
+			if ( isset( $args['assured_installments'] ) && is_int( $args['assured_installments'] ) && $args['assured_installments'] >= 0 && $args['assured_installments'] <= 12 ) {
+				$body['options']['assured_installments'] = $args['assured_installments'];
+			}
+			if ( isset( $args['pix_enabled'] ) && is_bool( $args['pix_enabled'] ) ) {
+				$body['options']['payment_methods_enabled'] = $args['pix_enabled'] ? array( 'credit_card', 'pix' ) : array( 'credit_card' );
+			}
+			if ( isset( $args['validity_hours'] ) && in_array( $args['validity_hours'], array( 1, 24, 72, 168 ), true ) ) {
+				$body['options']['valid_until'] = gmdate( 'c', time() + $args['validity_hours'] * 3600 );
+			}
 			if ( isset( $args['require_delivery_address'] ) && is_bool( $args['require_delivery_address'] ) ) {
 				$body['options']['require_delivery_address'] = $args['require_delivery_address'];
 			}
