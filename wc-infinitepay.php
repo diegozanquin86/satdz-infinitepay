@@ -1,31 +1,29 @@
 <?php
 /**
- * Plugin Name: InfinitePay para WooCommerce
+ * Plugin Name: Gateway de Pagamentos para InfinitePay e WooCommerce
  * Description: Meio de pagamento InfinitePay (Checkout Integrado) para WooCommerce. Redireciona o cliente para o checkout da InfinitePay e confirma o pagamento de volta na loja.
- * Version:     1.3.7
+ * Version:     1.4.0
  * Author:      Diego ZANQUIN
  * Author URI:  https://satdzz.com.br
  * License:     GPLv2 or later
  * Crédito da base original: Flavio.
- * Text Domain: wc-infinitepay
+ * Text Domain: gateway-de-pagamentos-para-infinitepay-e-woocommerce
  * Domain Path: /languages
  * Requires Plugins: woocommerce
  * WC requires at least: 6.0
  * Requires PHP: 7.4
  * Requires at least: 6.0
- * Update URI: https://github.com/diegozanquin86/satdz-infinitepay
  *
  * @package WC_InfinitePay
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WC_INFINITEPAY_VERSION', '1.3.7' );
+define( 'WC_INFINITEPAY_VERSION', '1.4.0' );
 define( 'WC_INFINITEPAY_FILE', __FILE__ );
 define( 'WC_INFINITEPAY_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WC_INFINITEPAY_URL', plugin_dir_url( __FILE__ ) );
 
-require_once WC_INFINITEPAY_PATH . 'includes/class-wc-infinitepay-updater.php';
 
 /**
  * Verifica se o WooCommerce está ativo antes de carregar o gateway.
@@ -36,7 +34,7 @@ function wc_infinitepay_init() {
 	if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
 		add_action( 'admin_notices', function () {
 			echo '<div class="notice notice-error"><p>';
-			esc_html_e( 'O plugin "InfinitePay para WooCommerce" requer o WooCommerce ativo.', 'wc-infinitepay' );
+			esc_html_e( 'O plugin "InfinitePay para WooCommerce" requer o WooCommerce ativo.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' );
 			echo '</p></div>';
 		} );
 		return;
@@ -63,7 +61,7 @@ function wc_infinitepay_init() {
 	add_action( 'woocommerce_thankyou_infinitepay', function ( $id ) { wc_infinitepay_gateway()->render_confirmation( $id ); }, 5 );
 	add_action( 'wc_infinitepay_retry', function ( $id, $tx, $slug, $attempt ) { wc_infinitepay_gateway()->retry_payment( $id, $tx, $slug, $attempt ); }, 10, 4 );
 
-	load_plugin_textdomain( 'wc-infinitepay', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+	load_plugin_textdomain( 'gateway-de-pagamentos-para-infinitepay-e-woocommerce', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 }
 
 /**
@@ -71,7 +69,7 @@ function wc_infinitepay_init() {
  */
 add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), function ( $links ) {
 	$url = admin_url( 'admin.php?page=wc-settings&tab=checkout&section=infinitepay' );
-	array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Configurações', 'wc-infinitepay' ) . '</a>' );
+	array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Configurações', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) . '</a>' );
 	return $links;
 } );
 
