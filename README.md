@@ -2,7 +2,19 @@
 
 Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
 
-**Versão:** 1.3.4 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+**Versão:** 1.3.5 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+
+## Novidades da versão 1.3.5
+
+- Link direto ao [painel da InfinitePay](https://app.infinitepay.io/home) abaixo do campo InfiniteTag.
+- Exemplo visual ilustrativo mostrando onde localizar a identificação e como preenchê-la sem o símbolo `# InfinitePay para WooCommerce
+
+Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
+
+**Versão:** 1.3.5 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+
+.
+- Nenhuma alteração no processamento de pagamentos ou nas configurações existentes.
 
 ## Novidades da versão 1.3.4
 
@@ -39,6 +51,7 @@ Integração comunitária, independente e não oficial da InfinitePay com o WooC
 
 | Versão | Melhorias |
 | --- | --- |
+| 1.3.5 | Link e guia visual para configurar a InfiniteTag. |
 | 1.3.4 | Simplificação do nome exibido no WordPress. |
 | 1.3.3 | Teste de atualização a partir da 1.3.2. |
 | 1.3.2 | Revisão da sincronização de versões e cache do atualizador. |
