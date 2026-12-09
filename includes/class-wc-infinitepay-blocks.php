@@ -40,7 +40,7 @@ final class WC_InfinitePay_Blocks_Support extends AbstractPaymentMethodType {
 
 	public function get_payment_method_data() {
 		return array(
-			'title'       => isset( $this->settings['title'] ) ? $this->settings['title'] : __( 'InfinitePay', 'wc-infinitepay' ),
+			'title'       => isset( $this->settings['title'] ) ? $this->settings['title'] : __( 'InfinitePay', 'satdz-payment-gateway' ),
 			'description' => isset( $this->settings['description'] ) ? $this->settings['description'] : '',
 			'supports'    => array( 'products' ),
 		);
