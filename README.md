@@ -1,12 +1,17 @@
-# SATDZ InfinitePay para WooCommerce
+# InfinitePay para WooCommerce
 
 Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
 
-**Versão:** 1.3.3 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+**Versão:** 1.3.4 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+
+## Novidades da versão 1.3.4
+
+- Nome exibido no WordPress simplificado para **InfinitePay para WooCommerce**.
+- Autor Diego ZANQUIN, créditos originais, configurações, pagamentos e atualizador preservados. O repositório e os nomes dos arquivos de distribuição permanecem iguais para manter a compatibilidade.
 
 ## Novidades da versão 1.3.3
 
-- Versão de teste para verificar a conclusão da atualização a partir da 1.3.2, sem alterações no processamento de pagamentos ou no atualizador.
+- Versão de teste para verificar a conclusão da atualização a partir da 1.3.2, sem alterações no processamento de pagamentos ou no atualizador. Teste manual na loja SATDZ concluído com mensagem de sucesso em 08/12/2026.
 
 ## Novidades da versão 1.3.2
 
@@ -34,6 +39,7 @@ Integração comunitária, independente e não oficial da InfinitePay com o WooC
 
 | Versão | Melhorias |
 | --- | --- |
+| 1.3.4 | Simplificação do nome exibido no WordPress. |
 | 1.3.3 | Teste de atualização a partir da 1.3.2. |
 | 1.3.2 | Revisão da sincronização de versões e cache do atualizador. |
 | 1.3.1 | Desconto Pix sem desconto no frete ou taxas adicionais. |
