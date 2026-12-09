@@ -56,6 +56,12 @@ class WC_InfinitePay_API {
 				$body['options']['require_delivery_address'] = $args['require_delivery_address'];
 			}
 		}
+		$delivery = $body['options']['require_delivery_address'] ?? null;
+		$this->log( sprintf( 'Checkout: API Key enviada=%s; endereço de entrega=%s; campos de endereço enviados=%s.',
+			'' !== $this->api_key ? 'sim' : 'não',
+			null === $delivery ? 'configuração da conta' : ( $delivery ? 'solicitar' : 'dispensar' ),
+			empty( $body['address'] ) ? 'nenhum' : implode( ', ', array_keys( $body['address'] ) )
+		) );
 		return $this->request( 'POST', '/links', $body );
 	}
 
