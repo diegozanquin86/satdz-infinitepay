@@ -16,6 +16,7 @@ final class WC_InfinitePay_Updater {
         add_filter( 'network_admin_plugin_action_links_' . plugin_basename( WC_INFINITEPAY_FILE ), array( __CLASS__, 'action_link' ) );
         add_action( 'admin_post_satdz_infinitepay_check_update', array( __CLASS__, 'manual_check' ) );
         add_action( 'admin_notices', array( __CLASS__, 'notice' ) );
+        add_action( 'after_plugin_row_' . plugin_basename( WC_INFINITEPAY_FILE ), array( __CLASS__, 'native_update_row' ), 20, 2 );
         add_action( 'network_admin_notices', array( __CLASS__, 'notice' ) );
     }
 
@@ -50,6 +51,18 @@ final class WC_InfinitePay_Updater {
         exit;
     }
 
+    public static function native_update_row( $plugin_file, $plugin_data ) {
+        if ( ! current_user_can( 'update_plugins' ) ) return;
+        $updates = get_site_transient( 'update_plugins' );
+        $entry = $updates->response[ $plugin_file ] ?? null;
+        $disk = get_file_data( WC_INFINITEPAY_FILE, array( 'Version' => 'Version' ) );
+        if ( ! is_object( $entry ) || empty( $entry->new_version ) || empty( $disk['Version'] ) || ! version_compare( $entry->new_version, $disk['Version'], '>' ) ) return;
+        if ( empty( $entry->package ) || 0 !== strpos( $entry->package, self::REPO . '/releases/download/' ) ) return;
+        $url = wp_nonce_url( self_admin_url( 'update.php?action=upgrade-plugin&plugin=' . rawurlencode( $plugin_file ) ), 'upgrade-plugin_' . $plugin_file );
+        echo '<tr class="satdz-native-update"><td colspan="4" style="padding:10px 14px;"><a class="button button-secondary" href="' . esc_url( $url ) . '">' . esc_html( 'Atualizar em página dedicada' ) . '</a> ';
+        echo esc_html( 'Alternativa à atualização rápida: acompanha o resultado real da instalação pelo WordPress.' ) . '</td></tr>';
+    }
+
     public static function notice() {
         if ( ! current_user_can( 'update_plugins' ) || ! function_exists( 'get_current_screen' ) ) return;
         $screen = get_current_screen();
@@ -58,8 +71,10 @@ final class WC_InfinitePay_Updater {
         $status = get_site_transient( self::CHECK_STATUS );
         if ( ! is_array( $status ) || empty( $status['checked'] ) ) return;
         $version = $status['version'] ?? '';
+        $disk = get_file_data( WC_INFINITEPAY_FILE, array( 'Version' => 'Version' ) );
+        $installed = $disk['Version'] ?: WC_INFINITEPAY_VERSION;
         $message = $version
-            ? sprintf( 'SATDZ InfinitePay — instalada: %s | GitHub: %s | %s', WC_INFINITEPAY_VERSION, $version, version_compare( $version, WC_INFINITEPAY_VERSION, '>' ) ? 'Nova versão disponível.' : 'Nenhuma versão mais recente.' )
+            ? sprintf( 'SATDZ InfinitePay — instalada: %s | GitHub: %s | %s', $installed, $version, version_compare( $version, $installed, '>' ) ? 'Nova versão disponível.' : 'Nenhuma versão mais recente.' )
             : 'SATDZ InfinitePay — não foi possível localizar uma release estável válida no GitHub. Confira a conexão e tente novamente.';
         $message .= ' Última consulta: ' . wp_date( 'd/m/Y H:i:s', (int) $status['checked'] );
         echo '<div class="notice ' . ( $version ? 'notice-info' : 'notice-warning' ) . ' is-dismissible"><p>' . esc_html( $message ) . '</p></div>';
