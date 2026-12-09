@@ -2,7 +2,13 @@
 
 Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
 
-**Versão:** 1.3.0 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+**Versão:** 1.3.1 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+
+## Novidades da versão 1.3.1
+
+- Desconto Pix somente sobre mercadorias após cupons, incluindo tributos dos itens, sem frete ou taxas adicionais.
+- Percentual efetivo calculado para o link da InfinitePay; arredondamento conservador pode reduzir o desconto em alguns centavos.
+- Validação do valor autorizado preservada. Aplica-se a novos links; desative descontos globais na InfinitePay para evitar descontos fora do plugin. Teste real necessário.
 
 ## Novidades da versão 1.3.0
 
@@ -18,6 +24,7 @@ Integração comunitária, independente e não oficial da InfinitePay com o WooC
 
 | Versão | Melhorias |
 | --- | --- |
+| 1.3.1 | Desconto Pix sem desconto no frete ou taxas adicionais. |
 | 1.3.0 | Desconto Pix opcional e validação do desconto autorizado. |
 | 1.2.9 | Configuração de taxas de parcelamento, Pix, validade do link e limpeza de cache após atualização. |
 | 1.2.8 | Preenchimento de endereço de cobrança em pedidos virtuais e diagnóstico de endereço. |
