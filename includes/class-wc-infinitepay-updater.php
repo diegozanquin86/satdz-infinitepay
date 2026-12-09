@@ -11,11 +11,22 @@ final class WC_InfinitePay_Updater {
     public static function init() {
         add_filter( 'update_plugins_github.com', array( __CLASS__, 'update' ), 10, 4 );
         add_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_download' ), 10, 4 );
+        add_action( 'upgrader_process_complete', array( __CLASS__, 'after_upgrade' ), 20, 2 );
         add_filter( 'plugin_action_links_' . plugin_basename( WC_INFINITEPAY_FILE ), array( __CLASS__, 'action_link' ) );
         add_filter( 'network_admin_plugin_action_links_' . plugin_basename( WC_INFINITEPAY_FILE ), array( __CLASS__, 'action_link' ) );
         add_action( 'admin_post_satdz_infinitepay_check_update', array( __CLASS__, 'manual_check' ) );
         add_action( 'admin_notices', array( __CLASS__, 'notice' ) );
         add_action( 'network_admin_notices', array( __CLASS__, 'notice' ) );
+    }
+
+    public static function after_upgrade( $upgrader, $options ) {
+        if ( ( $options['type'] ?? '' ) !== 'plugin' || ( $options['action'] ?? '' ) !== 'update' ) return;
+        $plugins = (array) ( $options['plugins'] ?? array() );
+        if ( isset( $options['plugin'] ) ) $plugins[] = $options['plugin'];
+        if ( ! in_array( plugin_basename( WC_INFINITEPAY_FILE ), $plugins, true ) ) return;
+        delete_site_transient( self::CACHE );
+        delete_site_transient( self::CHECK_STATUS );
+        // Do not trigger a nested update check while the upgrader is still finishing.
     }
 
     public static function action_link( $links ) {
