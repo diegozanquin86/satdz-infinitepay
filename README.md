@@ -2,7 +2,13 @@
 
 Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
 
-**Versão:** 1.3.6 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+**Versão:** 1.3.7 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+
+## Novidades da versão 1.3.7
+
+- Botão Atualizar em página dedicada quando uma nova versão estiver disponível, utilizando o instalador nativo do WordPress sem a atualização rápida AJAX.
+- Consulta manual informa a versão instalada lida do disco. Verificação SHA-256 e atualizações automáticas mantidas.
+- Alternativa para investigar a falha intermitente; a causa do erro AJAX e sua relação com saltos de versão ainda não foram confirmadas.
 
 ## Novidades da versão 1.3.6
 
@@ -50,6 +56,7 @@ Integração comunitária, independente e não oficial da InfinitePay com o WooC
 
 | Versão | Melhorias |
 | --- | --- |
+| 1.3.7 | Alternativa de atualização em página dedicada e leitura da versão no disco. |
 | 1.3.6 | Link e guia visual para configurar a API Key. |
 | 1.3.5 | Link e guia visual para configurar a InfiniteTag. |
 | 1.3.4 | Simplificação do nome exibido no WordPress. |
