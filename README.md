@@ -2,7 +2,7 @@
 
 Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
 
-**Versão:** 1.2.7 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+**Versão:** 1.2.8 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
 
 ## Instalação
 
@@ -12,7 +12,7 @@ Requisitos declarados: WordPress 6.0+, WooCommerce 6.0+, PHP 7.4+, HTTPS e MySQL
 
 Em WooCommerce > Configurações > Pagamentos > InfinitePay, escolha se a InfinitePay deve solicitar o endereço de entrega. Para dispensá-lo explicitamente em novas cobranças, selecione Não solicitar novamente e configure uma API Key válida. Sem chave, vale o painel da InfinitePay. Campos de segurança do cartão podem continuar sendo exigidos.
 
-A opção Preencher endereço automaticamente envia os campos disponíveis do endereço de entrega em novos pedidos físicos brasileiros. Não exige API Key. Número e bairro dependem dos campos gravados pelo checkout. Informe esse compartilhamento na política de privacidade. O checkout hospedado pode continuar exigindo confirmação dos dados.
+A opção Preencher endereço automaticamente envia os campos disponíveis do endereço de entrega em novos pedidos brasileiros, usando o endereço de cobrança quando não houver entrega física. Não exige API Key. Número e bairro dependem dos campos gravados pelo checkout. Informe esse compartilhamento na política de privacidade. O checkout hospedado pode continuar exigindo confirmação dos dados.
 
 ## Segurança
 
