@@ -86,9 +86,19 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			'api_key'     => array(
 				'title'       => __( 'Chave de API (opcional)', 'wc-infinitepay' ),
 				'type'        => 'password',
-				'description' => __( 'Opcional. Com uma chave válida da mesma conta, novos links aceitam apenas um pagamento. A constante WC_INFINITEPAY_API_KEY no wp-config.php tem prioridade. Enviada no cabeçalho X-Api-Key.', 'wc-infinitepay' ),
+				'description' => esc_html__( 'Acesse o Checkout Integrado, abra Configurações > API Keys > Nova API Key. Copie a chave completa e cole neste campo.', 'wc-infinitepay' )
+					. '<br><a href="' . esc_url( 'https://app.infinitepay.io/external-checkout#configuracoes' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Abrir configurações do Checkout Integrado', 'wc-infinitepay' ) . '</a>'
+					. '<br><span style="display:inline-block;box-sizing:border-box;width:460px;max-width:100%;margin:12px 0 4px;padding:14px;border:1px solid #c3c4c7;border-radius:8px;background:#f6f7f7;color:#1d2327;">'
+					. '<strong style="font-size:16px;">Checkout Integrado</strong><br><span style="display:block;margin:12px 0;border-bottom:1px solid #dcdcde;padding-bottom:8px;"><span style="color:#646970;">Seus Checkouts &nbsp; Documentação &nbsp; </span><strong>Configurações</strong></span>'
+					. '<span style="display:block;background:#fff;padding:10px;margin:5px 0;border:1px solid #dcdcde;border-radius:6px;">Habilitar Checkout Integrado</span>'
+					. '<span style="display:block;background:#fff;padding:10px;margin:5px 0;border:1px solid #dcdcde;border-radius:6px;">Etapa de endereço</span>'
+					. '<span style="display:block;background:#fff;padding:10px;margin:5px 0;border:1px solid #dcdcde;border-radius:6px;">Meios de pagamento</span>'
+					. '<span style="display:block;background:#fff;padding:12px;margin:5px 0;border:2px solid #72a900;border-radius:6px;"><strong>API Keys &#8592;</strong><br>Gerencie as chaves do Checkout Integrado</span>'
+					. '<span style="display:block;margin-top:8px;font-weight:600;color:#3858a0;">' . esc_html__( 'Abra API Keys e selecione Nova API Key.', 'wc-infinitepay' ) . '</span>'
+					. '<span style="display:block;font-size:11px;">' . esc_html__( 'Exemplo ilustrativo.', 'wc-infinitepay' ) . '</span></span>'
+					. '<br>' . esc_html__( 'Guarde a chave com segurança. Não compartilhe nem publique a chave. Ela é necessária para as configurações avançadas por link. A constante WC_INFINITEPAY_API_KEY no wp-config.php tem prioridade. Enviada no cabeçalho X-Api-Key.', 'wc-infinitepay' ),
 				'default'     => '',
-				'desc_tip'    => true,
+				'desc_tip'    => false,
 			),
 			'delivery_address' => array(
 				'title'       => __( 'Endereço de entrega na InfinitePay', 'wc-infinitepay' ),
