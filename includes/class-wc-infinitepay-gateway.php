@@ -72,10 +72,16 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			'handle'      => array(
 				'title'       => __( 'InfiniteTag (handle)', 'wc-infinitepay' ),
 				'type'        => 'text',
-				'description' => __( 'Sua InfiniteTag, sem o "$". Aparece no canto superior esquerdo do app InfinitePay. Ex.: sua_loja', 'wc-infinitepay' ),
+				'description' => esc_html__( 'Acesse sua conta InfinitePay e localize a InfiniteTag no canto superior esquerdo. Informe apenas o texto após o símbolo $.', 'wc-infinitepay' )
+					. '<br><a href="' . esc_url( 'https://app.infinitepay.io/home' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Abrir painel da InfinitePay', 'wc-infinitepay' ) . '</a>'
+					. '<br><span style="display:inline-block;max-width:100%;margin:12px 0 4px;padding:14px 18px;border:1px solid #c3c4c7;border-radius:8px;background:#fff;color:#1d2327;">'
+					. '<span style="display:inline-block;vertical-align:middle;width:34px;height:34px;border:3px solid #a6d824;border-radius:50%;background:#242424;margin-right:10px;"></span>'
+					. '<span style="display:inline-block;vertical-align:middle;"><strong style="font-size:16px;background:#e9f6bb;padding:3px 6px;border-radius:4px;">$sua_loja</strong><br><span style="font-size:12px;">Nome da sua empresa</span></span>'
+					. '<br><span style="display:block;margin-top:10px;color:#3858a0;font-weight:600;">&#8593; ' . esc_html__( 'Copie somente sua_loja (sem $)', 'wc-infinitepay' ) . '</span>'
+					. '<span style="display:block;font-size:11px;color:#50575e;">' . esc_html__( 'Exemplo ilustrativo — use a sua própria InfiniteTag.', 'wc-infinitepay' ) . '</span></span>',
 				'default'     => '',
 				'placeholder' => 'sua_loja',
-				'desc_tip'    => true,
+				'desc_tip'    => false,
 			),
 			'api_key'     => array(
 				'title'       => __( 'Chave de API (opcional)', 'wc-infinitepay' ),
