@@ -102,6 +102,32 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 				'default' => 'no',
 				'description' => __( 'Envia os campos disponíveis de pedidos brasileiros, usando cobrança quando não houver entrega física. Não exige API Key. Informe esse compartilhamento na política de privacidade da loja.', 'wc-infinitepay' ),
 			),
+			'assured_installments' => array(
+				'title' => 'Parcelas com taxas assumidas pela loja',
+				'type' => 'select',
+				'default' => 'inherit',
+				'options' => array( 'inherit' => 'Usar configuração da InfinitePay', '0' => 'Repassar todas as taxas' ) + array_combine( range( 1, 12 ), array_map( static function( $n ) { return 'Até ' . $n . 'x'; }, range( 1, 12 ) ) ),
+				'description' => 'Exige API Key. Não limita o número de parcelas oferecidas.',
+			),
+			'pix_enabled' => array(
+				'title' => 'Pix na InfinitePay',
+				'type' => 'select',
+				'default' => 'inherit',
+				'options' => array( 'inherit' => 'Usar configuração da InfinitePay', 'yes' => 'Cartão e Pix', 'no' => 'Somente cartão' ),
+				'description' => 'Exige API Key. O cartão permanece disponível.',
+			),
+			'link_validity' => array(
+				'title' => 'Validade do link de pagamento',
+				'type' => 'select',
+				'default' => 'inherit',
+				'options' => array( 'inherit' => 'Não definir validade', '1' => '1 hora', '24' => '24 horas', '72' => '3 dias', '168' => '7 dias' ),
+				'description' => 'Exige API Key. Aplica-se a novas cobranças. Links vencidos não são recriados automaticamente; solicite um novo pedido.',
+			),
+			'discount_info' => array(
+				'title' => 'Descontos por meio de pagamento',
+				'type' => 'title',
+				'description' => 'Ainda não disponíveis pelo plugin: a confirmação de valores com desconto precisa de validação real. Não habilite descontos no checkout da InfinitePay sem testar a conciliação.',
+			),
 			'debug'       => array(
 				'title'       => __( 'Logs de depuração', 'wc-infinitepay' ),
 				'type'        => 'checkbox',
@@ -197,12 +223,18 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
         $order->save();
 
 		$delivery = $this->get_option( 'delivery_address', 'inherit' );
+		$installments_option = (string) $this->get_option( 'assured_installments', 'inherit' );
+		$pix_option = $this->get_option( 'pix_enabled', 'inherit' );
+		$validity_option = (string) $this->get_option( 'link_validity', 'inherit' );
 		$response = $api->create_link( array(
 			'order_nsu'    => $nsu,
 			'redirect_url' => $this->get_return_url( $order ),
 			'webhook_url'  => $this->get_callback_url( $order, true ),
 			'items'        => $items,
 			'customer'     => $this->customer( $order ),
+			'assured_installments' => preg_match( '/^(?:[0-9]|1[0-2])$/D', $installments_option ) ? (int) $installments_option : null,
+			'pix_enabled' => in_array( $pix_option, array( 'yes', 'no' ), true ) ? 'yes' === $pix_option : null,
+			'validity_hours' => in_array( $validity_option, array( '1', '24', '72', '168' ), true ) ? (int) $validity_option : null,
 			'address'      => 'yes' === $this->get_option( 'prefill_address', 'no' ) ? $this->delivery_address( $order ) : array(),
 			'require_delivery_address' => in_array( $delivery, array( 'yes', 'no' ), true ) ? 'yes' === $delivery : null,
 		) );
@@ -272,8 +304,8 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 	}
 
 	public function admin_options() {
-		if ( in_array( $this->get_option( 'delivery_address', 'inherit' ), array( 'yes', 'no' ), true ) && '' === trim( (string) $this->api_key ) ) {
-			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'InfinitePay: a configuração de endereço por link exige uma API Key. Sem ela, vale a configuração da conta.', 'wc-infinitepay' ) . '</p></div>';
+		if ( '' === trim( (string) $this->api_key ) && ( in_array( $this->get_option( 'delivery_address', 'inherit' ), array( 'yes', 'no' ), true ) || 'inherit' !== $this->get_option( 'assured_installments', 'inherit' ) || 'inherit' !== $this->get_option( 'pix_enabled', 'inherit' ) || 'inherit' !== $this->get_option( 'link_validity', 'inherit' ) ) ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'InfinitePay: as configurações avançadas por link exigem uma API Key. Sem ela, vale a configuração da conta.', 'wc-infinitepay' ) . '</p></div>';
 		}
 		parent::admin_options();
 	}
