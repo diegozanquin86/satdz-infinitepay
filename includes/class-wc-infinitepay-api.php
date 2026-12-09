@@ -137,11 +137,12 @@ class WC_InfinitePay_API {
 		$this->log( sprintf( 'Resposta HTTP %d para %s', $code, $endpoint ) );
 
 		if ( $code < 200 || $code >= 300 ) {
-			return new WP_Error( 'infinitepay_http_error', sprintf( __( 'A InfinitePay retornou o status HTTP %d.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ), $code ) );
+			/* translators: %d: HTTP response status code. */
+			return new WP_Error( 'infinitepay_http_error', sprintf( __( 'A InfinitePay retornou o status HTTP %d.', 'satdz-payment-gateway' ), $code ) );
 		}
 
 		if ( ! is_array( $data ) ) {
-			return new WP_Error( 'infinitepay_invalid_json', __( 'Resposta inválida da InfinitePay.', 'gateway-de-pagamentos-para-infinitepay-e-woocommerce' ) );
+			return new WP_Error( 'infinitepay_invalid_json', __( 'Resposta inválida da InfinitePay.', 'satdz-payment-gateway' ) );
 		}
 
 		return $data;
