@@ -19,12 +19,12 @@ jobs:
           grep -F "Stable tag: 1.4.0" readme.txt
       - name: Gerar pacote para revisão
         run: |
-          mkdir -p build/gateway-de-pagamentos-para-infinitepay-e-woocommerce
-          cp -r assets includes build/gateway-de-pagamentos-para-infinitepay-e-woocommerce/
-          cp wc-infinitepay.php index.php readme.txt README.md LICENSE.txt SECURITY.md build/gateway-de-pagamentos-para-infinitepay-e-woocommerce/
+          mkdir -p build/satdz-payment-gateway
+          cp -r assets includes build/satdz-payment-gateway/
+          cp wc-infinitepay.php index.php readme.txt README.md LICENSE.txt SECURITY.md build/satdz-payment-gateway/
           cd build
-          zip -r "../gateway-de-pagamentos-para-infinitepay-e-woocommerce.zip" gateway-de-pagamentos-para-infinitepay-e-woocommerce
+          zip -r "../satdz-payment-gateway.zip" satdz-payment-gateway
       - uses: actions/upload-artifact@v4
         with:
           name: wordpress-org-1.4.0
-          path: gateway-de-pagamentos-para-infinitepay-e-woocommerce.zip
+          path: satdz-payment-gateway.zip
