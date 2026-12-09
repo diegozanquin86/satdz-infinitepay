@@ -2,7 +2,7 @@
 
 Integração comunitária, independente e não oficial da InfinitePay com o WooCommerce. Pix e cartão por checkout hospedado, confirmação no servidor e retorno para a loja.
 
-**Versão:** 1.2.9 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
+**Versão:** 1.3.0 — candidata a teste. **Manutenção da adaptação:** Diego ZANQUIN — [SATDZ](https://satdzz.com.br). **Base original:** Flavio.
 
 ## Instalação
 
@@ -14,7 +14,7 @@ Em WooCommerce > Configurações > Pagamentos > InfinitePay, escolha se a Infini
 
 A opção Preencher endereço automaticamente envia os campos disponíveis do endereço de entrega em novos pedidos brasileiros, usando o endereço de cobrança quando não houver entrega física. Não exige API Key. Número e bairro dependem dos campos gravados pelo checkout. Informe esse compartilhamento na política de privacidade. O checkout hospedado pode continuar exigindo confirmação dos dados.
 
-As configurações avançadas permitem escolher taxas de parcelamento assumidas pela loja, disponibilidade de Pix e validade do link, com API Key. Por padrão não sobrescrevem a conta. Links existentes não são alterados. Descontos exigem validação adicional e não estão habilitados pelo plugin.
+As configurações avançadas permitem escolher taxas de parcelamento assumidas pela loja, disponibilidade de Pix e validade do link, com API Key. Por padrão não sobrescrevem a conta. Links existentes não são alterados. Desconto Pix opcional (0 desativa), exige API Key e Pix disponível. O desconto autorizado fica registrado por pedido. O total original permanece no WooCommerce e a diferença é registrada nas notas e metadados para conciliação. Se a API retornar valores diferentes dos esperados, o pedido requer revisão manual. Teste o pagamento e a conciliação antes de ativar em produção.
 
 ## Segurança
 
