@@ -128,7 +128,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 				'type' => 'number',
 				'default' => '0',
 				'custom_attributes' => array( 'min' => '0', 'max' => '99.99', 'step' => '0.01' ),
-				'description' => '0 desativa o desconto por link. Exige API Key e Pix disponível. Aplica-se apenas a novas cobranças. Teste a conciliação antes de usar em produção.',
+				'description' => 'Desconto somente sobre mercadorias após cupons, sem frete ou taxas adicionais. 0 desativa o desconto por link. Exige API Key e Pix disponível. Aplica-se apenas a novas cobranças. Teste a conciliação antes de usar em produção.',
 			),
 			'debug'       => array(
 				'title'       => __( 'Logs de depuração', 'wc-infinitepay' ),
@@ -234,8 +234,23 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			$discount_bps = (int) round( (float) $discount_text * 100 );
 		}
 		if ( '' === trim( (string) $this->api_key ) || 'no' === $pix_option ) $discount_bps = 0;
-		$discount_cents = (int) round( $total_cents * $discount_bps / 10000 );
-		if ( $total_cents - $discount_cents < 100 || $discount_cents <= 0 ) $discount_bps = 0;
+		// The hosted checkout discounts the entire link. Convert the merchandise-only
+		// discount to a conservative effective percentage of the full order.
+		$merchandise = 0.0;
+		foreach ( $order->get_items( 'line_item' ) as $item ) {
+			$merchandise += (float) $item->get_total() + (float) $item->get_total_tax();
+		}
+		$merchandise_cents = min( $total_cents, max( 0, (int) round( $merchandise * 100 ) ) );
+		$configured_bps = $discount_bps;
+		$target = (int) round( $merchandise_cents * $configured_bps / 10000 );
+		$target = min( $target, max( 0, $total_cents - 100 ) );
+		$discount_bps = $target > 0 ? min( $configured_bps, (int) floor( $target * 10000 / $total_cents ) ) : 0;
+		// Recover an exact cent when rounding permits, without exceeding the target.
+		if ( $discount_bps < $configured_bps && (int) round( $total_cents * ( $discount_bps + 1 ) / 10000 ) <= $target ) $discount_bps++;
+		while ( $discount_bps > 0 && (int) round( $total_cents * $discount_bps / 10000 ) > $target ) $discount_bps--;
+		if ( (int) round( $total_cents * $discount_bps / 10000 ) <= 0 ) $discount_bps = 0;
+		$order->update_meta_data( '_infinitepay_pix_merchandise_cents', $merchandise_cents );
+		$order->update_meta_data( '_infinitepay_pix_configured_bps', $configured_bps );
 		// Save the exact authorization before the request, not the current setting at confirmation.
 		$order->update_meta_data( '_infinitepay_pix_discount_bps', $discount_bps );
 		$order->update_meta_data( '_infinitepay_pix_discount_base', $total_cents );
