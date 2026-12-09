@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 final class WC_InfinitePay_Updater {
     const REPO = 'https://github.com/diegozanquin86/satdz-infinitepay';
     const API = 'https://api.github.com/repos/diegozanquin86/satdz-infinitepay/releases/latest';
-    const CACHE = 'satdz_infinitepay_release_v2';
+    const CACHE = 'satdz_infinitepay_release_v3';
     const CHECK_STATUS = 'satdz_infinitepay_check_status';
 
     public static function init() {
@@ -24,9 +24,9 @@ final class WC_InfinitePay_Updater {
         $plugins = (array) ( $options['plugins'] ?? array() );
         if ( isset( $options['plugin'] ) ) $plugins[] = $options['plugin'];
         if ( ! in_array( plugin_basename( WC_INFINITEPAY_FILE ), $plugins, true ) ) return;
-        delete_site_transient( self::CACHE );
+        // Core owns the update_plugins cache during installation. Do not invalidate
+        // release metadata midway through an update or trigger another check here.
         delete_site_transient( self::CHECK_STATUS );
-        // Do not trigger a nested update check while the upgrader is still finishing.
     }
 
     public static function action_link( $links ) {
@@ -95,6 +95,13 @@ final class WC_InfinitePay_Updater {
         if ( plugin_basename( WC_INFINITEPAY_FILE ) !== $plugin_file ) return $update;
         $release = self::release();
         if ( ! $release ) return false;
+        // The running PHP code may be from the previous version after replacement.
+        // Read the actual installed header rather than the loaded constant.
+        $disk = get_file_data( WC_INFINITEPAY_FILE, array( 'Version' => 'Version' ) );
+        $installed = $disk['Version'] ?: ( $plugin_data['Version'] ?? WC_INFINITEPAY_VERSION );
+        if ( version_compare( $release['version'], $installed, '<=' ) ) {
+            return array( 'id' => self::REPO, 'slug' => 'wc-infinitepay', 'version' => $installed, 'url' => self::REPO . '/releases' );
+        }
         return array( 'id' => self::REPO, 'slug' => 'wc-infinitepay', 'version' => $release['version'], 'url' => self::REPO . '/releases', 'package' => $release['package'], 'requires' => '6.0', 'requires_php' => '7.4', 'satdz_sha256' => $release['sha256'] );
     }
 
