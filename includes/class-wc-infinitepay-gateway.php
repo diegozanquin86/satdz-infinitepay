@@ -123,10 +123,12 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 				'options' => array( 'inherit' => 'Não definir validade', '1' => '1 hora', '24' => '24 horas', '72' => '3 dias', '168' => '7 dias' ),
 				'description' => 'Exige API Key. Aplica-se a novas cobranças. Links vencidos não são recriados automaticamente; solicite um novo pedido.',
 			),
-			'discount_info' => array(
-				'title' => 'Descontos por meio de pagamento',
-				'type' => 'title',
-				'description' => 'Ainda não disponíveis pelo plugin: a confirmação de valores com desconto precisa de validação real. Não habilite descontos no checkout da InfinitePay sem testar a conciliação.',
+			'pix_discount' => array(
+				'title' => 'Desconto no Pix (%)',
+				'type' => 'number',
+				'default' => '0',
+				'custom_attributes' => array( 'min' => '0', 'max' => '99.99', 'step' => '0.01' ),
+				'description' => '0 desativa o desconto por link. Exige API Key e Pix disponível. Aplica-se apenas a novas cobranças. Teste a conciliação antes de usar em produção.',
 			),
 			'debug'       => array(
 				'title'       => __( 'Logs de depuração', 'wc-infinitepay' ),
@@ -226,12 +228,25 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		$installments_option = (string) $this->get_option( 'assured_installments', 'inherit' );
 		$pix_option = $this->get_option( 'pix_enabled', 'inherit' );
 		$validity_option = (string) $this->get_option( 'link_validity', 'inherit' );
+		$discount_text = trim( (string) $this->get_option( 'pix_discount', '0' ) );
+		$discount_bps = 0;
+		if ( preg_match( '/^\d{1,2}(?:\.\d{1,2})?$/D', $discount_text ) ) {
+			$discount_bps = (int) round( (float) $discount_text * 100 );
+		}
+		if ( '' === trim( (string) $this->api_key ) || 'no' === $pix_option ) $discount_bps = 0;
+		$discount_cents = (int) round( $total_cents * $discount_bps / 10000 );
+		if ( $total_cents - $discount_cents < 100 || $discount_cents <= 0 ) $discount_bps = 0;
+		// Save the exact authorization before the request, not the current setting at confirmation.
+		$order->update_meta_data( '_infinitepay_pix_discount_bps', $discount_bps );
+		$order->update_meta_data( '_infinitepay_pix_discount_base', $total_cents );
+		$order->save();
 		$response = $api->create_link( array(
 			'order_nsu'    => $nsu,
 			'redirect_url' => $this->get_return_url( $order ),
 			'webhook_url'  => $this->get_callback_url( $order, true ),
 			'items'        => $items,
 			'customer'     => $this->customer( $order ),
+			'pix_discount_bps' => $discount_bps,
 			'assured_installments' => preg_match( '/^(?:[0-9]|1[0-2])$/D', $installments_option ) ? (int) $installments_option : null,
 			'pix_enabled' => in_array( $pix_option, array( 'yes', 'no' ), true ) ? 'yes' === $pix_option : null,
 			'validity_hours' => in_array( $validity_option, array( '1', '24', '72', '168' ), true ) ? (int) $validity_option : null,
@@ -477,8 +492,17 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			$expected = (int) round( (float) $order->get_total() * 100 );
 			$amount = $this->cents( $result['amount'] ?? null );
 			$paid = $this->cents( $result['paid_amount'] ?? null );
-			// A taxa repassada pode aumentar paid_amount; amount deve ser o valor original.
-			if ( $expected <= 0 || $amount !== $expected || $amount !== (int) $order->get_meta( '_infinitepay_link_total' ) || $paid < $amount || $order->is_paid() || $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
+			$method = $this->field( $result, 'capture_method' );
+			$discount_bps = (int) $order->get_meta( '_infinitepay_pix_discount_bps' );
+			$discount_base = (int) $order->get_meta( '_infinitepay_pix_discount_base' );
+			$authorized_discount = 0;
+			if ( 'pix' === $method && $discount_base === $expected && $discount_bps > 0 && $discount_bps < 10000 ) {
+				$candidate = (int) round( $expected * $discount_bps / 10000 );
+				if ( $expected - $candidate >= 100 && $paid === $expected - $candidate ) $authorized_discount = $candidate;
+			}
+			// Only the exact authorized Pix discount can reduce the required amount.
+			// Keep the original order total and amount binding; unexpected API semantics require manual review.
+			if ( $expected <= 0 || $amount !== $expected || $amount !== (int) $order->get_meta( '_infinitepay_link_total' ) || $paid < $amount - $authorized_discount || $order->is_paid() || $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
 				$alert = hash( 'sha256', $expected . ':' . $amount );
 				if ( $alert !== $order->get_meta( '_infinitepay_review' ) ) {
 					$order->add_order_note( 'InfinitePay: pagamento localizado, mas o pedido requer conferência manual (valor divergente, pedido encerrado ou pagamento adicional). Não houve baixa automática.' );
@@ -507,8 +531,10 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			$order->update_meta_data( '_infinitepay_slug', $slug );
 			$order->update_meta_data( '_infinitepay_capture_method', $method );
 			$order->update_meta_data( '_infinitepay_paid_amount', $paid );
+			$order->update_meta_data( '_infinitepay_applied_discount_cents', $authorized_discount );
 			$order->update_meta_data( '_infinitepay_installments', $installments );
 			$order->save();
+			if ( $authorized_discount > 0 ) $order->add_order_note( sprintf( 'InfinitePay: desconto Pix autorizado de R$ %s. Total original preservado; conciliar com o valor efetivamente pago.', number_format( $authorized_discount / 100, 2, ',', '.' ) ) );
 			$order->payment_complete( $tx );
 			if ( ! $order->is_paid() ) return false;
 			$order->add_order_note( sprintf( 'InfinitePay: pagamento confirmado. Meio: %s. Valor da cobrança: R$ %s. Valor pago: R$ %s. Parcelas: %d.', 'pix' === $method ? 'Pix' : ( 'credit_card' === $method ? 'Cartão' : 'Não informado' ), number_format( $amount / 100, 2, ',', '.' ), number_format( $paid / 100, 2, ',', '.' ), $installments ) );
