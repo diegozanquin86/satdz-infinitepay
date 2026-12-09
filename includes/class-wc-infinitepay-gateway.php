@@ -100,7 +100,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 				'type' => 'checkbox',
 				'label' => __( 'Enviar endereço de entrega do pedido à InfinitePay', 'wc-infinitepay' ),
 				'default' => 'no',
-				'description' => __( 'Envia os campos disponíveis de pedidos brasileiros com entrega física. Não exige API Key. Informe esse compartilhamento na política de privacidade da loja.', 'wc-infinitepay' ),
+				'description' => __( 'Envia os campos disponíveis de pedidos brasileiros, usando cobrança quando não houver entrega física. Não exige API Key. Informe esse compartilhamento na política de privacidade da loja.', 'wc-infinitepay' ),
 			),
 			'debug'       => array(
 				'title'       => __( 'Logs de depuração', 'wc-infinitepay' ),
@@ -247,13 +247,13 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 	}
 
 	private function delivery_address( $order ) {
-		if ( ! $order->needs_shipping_address() ) return array();
-		// Use a single address source; never mix shipping and billing fields.
-		$type = $order->get_shipping_address_1() ? 'shipping' : 'billing';
+		// Use billing for virtual orders and shipping only when available.
+		$type = $order->needs_shipping_address() && $order->get_shipping_address_1() ? 'shipping' : 'billing';
 		$address = $order->get_address( $type );
-		if ( 'BR' !== ( $address['country'] ?? '' ) ) return array();
+		if ( 'BR' !== ( $address['country'] ?? '' ) ) { $this->log( 'Preenchimento: país do endereço ausente ou não brasileiro.' ); return array(); }
 		$cep = preg_replace( '/\D/', '', (string) ( $address['postcode'] ?? '' ) );
-		if ( ! preg_match( '/^\d{8}$/D', $cep ) ) return array();
+		if ( ! preg_match( '/^\d{8}$/D', $cep ) ) { $this->log( 'Preenchimento: CEP ausente ou inválido no endereço de ' . $type . '.' ); return array(); }
+		$this->log( 'Preenchimento: origem do endereço=' . $type . '.' );
 		$extra = function( $field ) use ( $order, $type, $address ) {
 			$value = $address[$field] ?? '';
 			if ( '' === trim( (string) $value ) ) $value = $order->get_meta( '_' . $type . '_' . $field );
