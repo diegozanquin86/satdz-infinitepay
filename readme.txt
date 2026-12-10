@@ -1,10 +1,10 @@
 === SATDZ Payment Gateway for WooCommerce ===
-Contributors: flavio
+Contributors: diegozanquin, flavio
 Tags: payments, infinitepay, pix, credit card, woocommerce
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -27,7 +27,10 @@ An InfinitePay account is required. Provider fees and terms apply. Card billing 
 The plugin connects to https://api.checkout.infinitepay.io when a merchant creates or verifies a payment. Requests to /links include merchant identifier, order reference, items, amounts, return and webhook URLs, available customer name, email and phone, and optionally the delivery address. Requests to /payment_check include order and transaction identifiers and the link slug. An API key, if configured, authenticates requests. The shopper is redirected to the hosted checkout at https://checkout.infinitepay.io. InfinitePay may send payment notifications back to the store.
 
 Service documentation: https://www.infinitepay.io/checkout-documentacao
-Provider website (including links to its terms and privacy policies): https://www.infinitepay.io/
+Provider: CloudWalk Instituição de Pagamento e Serviços Ltda. (InfinitePay).
+Terms of use: https://www.infinitepay.io/legal/termos-de-uso
+Privacy notice: https://www.infinitepay.io/legal/aviso-de-privacidade
+Merchant affiliation agreement: https://www.infinitepay.io/legal/contrato-de-afiliacao
 
 Merchants should disclose this data sharing in their privacy policy. Advanced options require an API key. Never publish credentials.
 
@@ -38,7 +41,7 @@ Merchants should disclose this data sharing in their privacy policy. Advanced op
 3. Enter your InfiniteTag without the dollar sign and configure the optional API key.
 4. Test checkout, payment confirmation, and reconciliation before enabling for customers.
 
-Do not activate this edition alongside the GitHub edition, which uses the same gateway and classes.
+Do not activate this edition alongside the GitHub edition. Version 1.4.1 uses a new payment method identifier; configure the gateway again after replacing the old edition. Existing payment references are read for compatibility. Do not switch editions while payments are in flight without testing and reconciling them.
 
 == Frequently Asked Questions ==
 
@@ -51,6 +54,9 @@ No. The delivery address option does not control mandatory card billing fields.
 Through WordPress.org after approval. This edition has no external updater.
 
 == Changelog ==
+
+= 1.4.1 =
+* WordPress.org review: added maintainer contributor, direct external service terms and privacy links, and unique prefixes for declarations, gateway ID, new metadata, script handles, transients and transaction reservations. Retained legacy payment reference reads and callbacks for existing orders. Requires fresh integration and Plugin Check tests before resubmission.
 
 = 1.4.0 =
 * Candidate for WordPress.org review. Removed external updater, adapted plugin name and text domain, documented external service and corrected translation and input handling findings. Payment locks and token-based callback authentication retained. Basic Pix and credit card payments, return to store and order confirmation tested on WordPress 7.2 with PHP 8.5. Pix discount displayed correctly without shipping; separate shipping-inclusive reconciliation test and final Plugin Check remain pending.
