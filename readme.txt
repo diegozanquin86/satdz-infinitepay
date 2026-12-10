@@ -4,7 +4,7 @@ Tags: payments, infinitepay, pix, credit card, woocommerce
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -54,6 +54,9 @@ No. The delivery address option does not control mandatory card billing fields.
 Through WordPress.org after approval. This edition has no external updater.
 
 == Changelog ==
+
+= 1.4.2 =
+* Fixed the WooCommerce Blocks include path after the prefix changes. The payment logic is unchanged from 1.4.1. Requires activation and integration tests before resubmission.
 
 = 1.4.1 =
 * WordPress.org review: added maintainer contributor, direct external service terms and privacy links, and unique prefixes for declarations, gateway ID, new metadata, script handles, transients and transaction reservations. Retained legacy payment reference reads and callbacks for existing orders. Requires fresh integration and Plugin Check tests before resubmission.
