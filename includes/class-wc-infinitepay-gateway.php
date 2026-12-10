@@ -2,15 +2,15 @@
 /**
  * Gateway de pagamento InfinitePay (Checkout Integrado / redirecionamento).
  *
- * @package WC_InfinitePay
+ * @package SATDPAGA_InfinitePay
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
+class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 
 	/** @var string Endpoint interno da WC API usado para retorno e webhook. */
-	const CALLBACK = 'wc_infinitepay';
+	const CALLBACK = 'satdpaga_callback';
 	protected $handle = '';
 	protected $api_key = '';
 	protected $debug = false;
@@ -18,7 +18,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 	private $rendered = false;
 
 	public function __construct() {
-		$this->id                 = 'infinitepay';
+		$this->id                 = 'satdpaga_infinitepay';
 		$this->method_title       = __( 'InfinitePay', 'satdz-payment-gateway' );
 		$this->method_description = __( 'Receba pagamentos via Pix e cartão (até 12x) usando o Checkout Integrado da InfinitePay. O cliente é redirecionado para a InfinitePay e retorna à loja após pagar.', 'satdz-payment-gateway' );
 		$this->has_fields         = false;
@@ -31,7 +31,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		$this->description = $this->get_option( 'description' );
 		$this->enabled     = $this->get_option( 'enabled' );
 		$this->handle      = ltrim( trim( (string) $this->get_option( 'handle' ) ), '$' );
-		$this->api_key     = defined( 'WC_INFINITEPAY_API_KEY' ) ? (string) WC_INFINITEPAY_API_KEY : $this->get_option( 'api_key' );
+		$this->api_key     = defined( 'SATDPAGA_API_KEY' ) ? (string) SATDPAGA_API_KEY : $this->get_option( 'api_key' );
 		$this->debug       = 'yes' === $this->get_option( 'debug' );
 
 		if ( $this->debug ) {
@@ -96,7 +96,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 					. '<span style="display:block;background:#fff;padding:12px;margin:5px 0;border:2px solid #72a900;border-radius:6px;"><strong>API Keys &#8592;</strong><br>Gerencie as chaves do Checkout Integrado</span>'
 					. '<span style="display:block;margin-top:8px;font-weight:600;color:#3858a0;">' . esc_html__( 'Abra API Keys e selecione Nova API Key.', 'satdz-payment-gateway' ) . '</span>'
 					. '<span style="display:block;font-size:11px;">' . esc_html__( 'Exemplo ilustrativo.', 'satdz-payment-gateway' ) . '</span></span>'
-					. '<br>' . esc_html__( 'Guarde a chave com segurança. Não compartilhe nem publique a chave. Ela é necessária para as configurações avançadas por link. A constante WC_INFINITEPAY_API_KEY no wp-config.php tem prioridade. Enviada no cabeçalho X-Api-Key.', 'satdz-payment-gateway' ),
+					. '<br>' . esc_html__( 'Guarde a chave com segurança. Não compartilhe nem publique a chave. Ela é necessária para as configurações avançadas por link. A constante SATDPAGA_API_KEY no wp-config.php tem prioridade. Enviada no cabeçalho X-Api-Key.', 'satdz-payment-gateway' ),
 				'default'     => '',
 				'desc_tip'    => false,
 			),
@@ -194,7 +194,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 	private function create_payment( $order_id ) {
 		$order = wc_get_order( $order_id );
 
-		if ( ! $order || 'infinitepay' !== $order->get_payment_method() ) {
+		if ( ! $order || ! in_array( $order->get_payment_method(), array( $this->id, 'infinitepay' ), true ) ) {
 			return array( 'result' => 'failure' );
 		}
 
@@ -209,8 +209,8 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		}
 
 		// Reaproveita um link já gerado se o total não mudou e o pedido ainda não foi pago.
-		$existing_url   = (string) $order->get_meta( '_infinitepay_checkout_url' );
-		$existing_total = (int) $order->get_meta( '_infinitepay_link_total' );
+		$existing_url   = (string) $this->order_meta( $order, '_satdpaga_checkout_url' );
+		$existing_total = (int) $this->order_meta( $order, '_satdpaga_link_total' );
 		if ( $this->is_checkout_url( $existing_url ) && $existing_total === $total_cents && ! $order->is_paid() ) {
 			$this->log( 'Reaproveitando link existente do pedido ' . $order->get_id() );
 			if ( function_exists( 'WC' ) && WC()->cart ) {
@@ -226,18 +226,18 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			wc_add_notice( 'Este pedido já possui uma cobrança anterior. Entre em contato com a loja antes de pagar novamente.', 'error' );
 			return array( 'result' => 'failure' );
 		}
-		$api = new WC_InfinitePay_API( $this->handle, $this->api_key, array( $this, 'log' ) );
+		$api = new SATDPAGA_InfinitePay_API( $this->handle, $this->api_key, array( $this, 'log' ) );
 
 		// Itens reais do pedido (produtos + frete + taxas), com o total reconciliado ao centavo.
 		$items = $this->build_items( $order );
 
         // Referência única por cobrança e segredo independente da chave do comprador.
-        $nsu = (string) $order->get_meta( '_infinitepay_order_nsu' );
-        $token = (string) $order->get_meta( '_infinitepay_webhook_token' );
+        $nsu = (string) $this->order_meta( $order, '_satdpaga_order_nsu' );
+        $token = (string) $this->order_meta( $order, '_satdpaga_webhook_token' );
         if ( ! $nsu ) $nsu = $order->get_id() . '-' . wp_generate_uuid4();
         if ( ! $token ) $token = wp_generate_password( 48, false, false );
-        $order->update_meta_data( '_infinitepay_order_nsu', $nsu );
-        $order->update_meta_data( '_infinitepay_webhook_token', $token );
+        $order->update_meta_data( '_satdpaga_order_nsu', $nsu );
+        $order->update_meta_data( '_satdpaga_webhook_token', $token );
         $order->save();
 
 		$delivery = $this->get_option( 'delivery_address', 'inherit' );
@@ -265,11 +265,11 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		if ( $discount_bps < $configured_bps && (int) round( $total_cents * ( $discount_bps + 1 ) / 10000 ) <= $target ) $discount_bps++;
 		while ( $discount_bps > 0 && (int) round( $total_cents * $discount_bps / 10000 ) > $target ) $discount_bps--;
 		if ( (int) round( $total_cents * $discount_bps / 10000 ) <= 0 ) $discount_bps = 0;
-		$order->update_meta_data( '_infinitepay_pix_merchandise_cents', $merchandise_cents );
-		$order->update_meta_data( '_infinitepay_pix_configured_bps', $configured_bps );
+		$order->update_meta_data( '_satdpaga_pix_merchandise_cents', $merchandise_cents );
+		$order->update_meta_data( '_satdpaga_pix_configured_bps', $configured_bps );
 		// Save the exact authorization before the request, not the current setting at confirmation.
-		$order->update_meta_data( '_infinitepay_pix_discount_bps', $discount_bps );
-		$order->update_meta_data( '_infinitepay_pix_discount_base', $total_cents );
+		$order->update_meta_data( '_satdpaga_pix_discount_bps', $discount_bps );
+		$order->update_meta_data( '_satdpaga_pix_discount_base', $total_cents );
 		$order->save();
 		$response = $api->create_link( array(
 			'order_nsu'    => $nsu,
@@ -303,14 +303,14 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		}
 
 		$order->update_status( 'pending', __( 'Aguardando pagamento na InfinitePay.', 'satdz-payment-gateway' ) );
-		$order->update_meta_data( '_infinitepay_order_nsu', $nsu );
-		$order->update_meta_data( '_infinitepay_checkout_url', $checkout_url );
-		$order->update_meta_data( '_infinitepay_link_total', $total_cents );
-		$order->update_meta_data( '_infinitepay_handle', ltrim( trim( $this->handle ), '$' ) );
+		$order->update_meta_data( '_satdpaga_order_nsu', $nsu );
+		$order->update_meta_data( '_satdpaga_checkout_url', $checkout_url );
+		$order->update_meta_data( '_satdpaga_link_total', $total_cents );
+		$order->update_meta_data( '_satdpaga_handle', ltrim( trim( $this->handle ), '$' ) );
 		$slug = $this->extract_slug( $response );
 		if ( $slug ) {
-			$order->update_meta_data( '_infinitepay_slug', $slug );
-			$order->update_meta_data( '_infinitepay_expected_slug', $slug );
+			$order->update_meta_data( '_satdpaga_slug', $slug );
+			$order->update_meta_data( '_satdpaga_expected_slug', $slug );
 		}
 		$order->save();
 
@@ -378,7 +378,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 
 	private function lock_name( $id ) {
 		global $wpdb;
-		return 'ip_' . md5( $wpdb->prefix . ':' . absint( $id ) );
+		return 'satdpaga_' . md5( $wpdb->prefix . ':' . absint( $id ) );
 	}
 
 	private function lock( $id ) {
@@ -398,8 +398,16 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		return substr( sanitize_text_field( (string) $data[ $name ] ), 0, 200 );
 	}
 
+	/** Read prefixed metadata first, preserving payment references from earlier editions. */
+	private function order_meta( $order, $key ) {
+		if ( $order->meta_exists( $key ) ) {
+			return $order->get_meta( $key );
+		}
+		return $order->get_meta( '_infinitepay_' . substr( $key, strlen( '_satdpaga_' ) ) );
+	}
+
 	private function valid_order( $order ) {
-		return $order && 'infinitepay' === $order->get_payment_method() && 'BRL' === $order->get_currency() && (string) $order->get_meta( '_infinitepay_order_nsu' ) !== '';
+		return $order && in_array( $order->get_payment_method(), array( $this->id, 'infinitepay' ), true ) && 'BRL' === $order->get_currency() && (string) $this->order_meta( $order, '_satdpaga_order_nsu' ) !== '';
 	}
 
 	private function authorized_order( $id, $key ) {
@@ -447,7 +455,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		$nsu = $this->field( $query, 'order_nsu' );
 		$tx = $this->field( $query, 'transaction_nsu' );
 		$slug = $this->field( $query, 'slug' );
-		if ( ( '' === $nsu || hash_equals( (string) $order->get_meta( '_infinitepay_order_nsu' ), $nsu ) ) && $tx && $slug ) {
+		if ( ( '' === $nsu || hash_equals( (string) $this->order_meta( $order, '_satdpaga_order_nsu' ), $nsu ) ) && $tx && $slug ) {
 			if ( ! $this->confirm_payment( $order, $tx, $slug ) && ! $order->is_paid() ) $this->schedule_retry( $order->get_id(), $tx, $slug, 0 );
 		}
 		wp_safe_redirect( $this->get_return_url( $order ), 303 );
@@ -462,11 +470,11 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
         $payload = json_decode( $raw, true );
         $order = wc_get_order( absint( $this->field( $query, 'order_id' ) ) );
         if ( ! $this->valid_order( $order ) ) wp_send_json( array( 'success' => false ), 403 );
-        $token = (string) $order->get_meta( '_infinitepay_webhook_token' );
+        $token = (string) $this->order_meta( $order, '_satdpaga_webhook_token' );
         // Links anteriores à atualização continuam válidos sem regenerar a cobrança.
         $provided = $this->field( $query, $token ? 'token' : 'key' );
         if ( ! $provided || ! hash_equals( $token ?: $order->get_order_key(), $provided ) ) wp_send_json( array( 'success' => false ), 403 );
-		if ( ! $order || ! is_array( $payload ) || ! hash_equals( (string) $order->get_meta( '_infinitepay_order_nsu' ), $this->field( $payload, 'order_nsu' ) ) ) {
+		if ( ! $order || ! is_array( $payload ) || ! hash_equals( (string) $this->order_meta( $order, '_satdpaga_order_nsu' ), $this->field( $payload, 'order_nsu' ) ) ) {
 			wp_send_json( array( 'success' => false ), 400 );
 		}
 		$tx = $this->field( $payload, 'transaction_nsu' );
@@ -481,15 +489,15 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		if ( ! isset( $delays[ $attempt ] ) ) return;
         // Uma cadeia de tentativas por pedido, sem fila ilimitada de identificadores enviados.
         if ( 0 === $attempt ) {
-            $key = 'wc_ip_retry_' . absint( $id );
+            $key = 'satdpaga_retry_' . absint( $id );
             if ( get_transient( $key ) ) return;
             set_transient( $key, 1, 1800 );
         }
 		$args = array( (int) $id, $tx, $slug, $attempt + 1 );
 		if ( function_exists( 'as_schedule_single_action' ) ) {
-			as_schedule_single_action( time() + $delays[ $attempt ], 'wc_infinitepay_retry', $args, 'infinitepay', true );
-		} elseif ( ! wp_next_scheduled( 'wc_infinitepay_retry', $args ) ) {
-			wp_schedule_single_event( time() + $delays[ $attempt ], 'wc_infinitepay_retry', $args );
+			as_schedule_single_action( time() + $delays[ $attempt ], 'satdpaga_retry', $args, 'satdpaga_infinitepay', true );
+		} elseif ( ! wp_next_scheduled( 'satdpaga_retry', $args ) ) {
+			wp_schedule_single_event( time() + $delays[ $attempt ], 'satdpaga_retry', $args );
 		}
 	}
 
@@ -510,18 +518,18 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			$order = wc_get_order( $id );
 			if ( ! $this->valid_order( $order ) ) return false;
 			if ( $order->is_paid() && hash_equals( (string) $order->get_transaction_id(), $tx ) ) return true;
-            $expected_slug = (string) $order->get_meta( '_infinitepay_expected_slug' );
+            $expected_slug = (string) $this->order_meta( $order, '_satdpaga_expected_slug' );
             if ( $expected_slug && ! hash_equals( $expected_slug, $slug ) ) {
                 $this->security_alert( $order, 'slug divergente' );
                 return false;
             }
             // Limita consultas por pedido, inclusive entre retorno, webhook e retries.
-            $rate_key = 'wc_ip_check_' . $id;
+            $rate_key = 'satdpaga_check_' . $id;
             if ( get_transient( $rate_key ) ) return false;
             set_transient( $rate_key, 1, 10 );
-			$handle = (string) $order->get_meta( '_infinitepay_handle' ) ?: $this->handle;
-			$api = new WC_InfinitePay_API( $handle, $this->api_key, array( $this, 'log' ) );
-			$result = $api->payment_check( (string) $order->get_meta( '_infinitepay_order_nsu' ), $tx, $slug );
+			$handle = (string) $this->order_meta( $order, '_satdpaga_handle' ) ?: $this->handle;
+			$api = new SATDPAGA_InfinitePay_API( $handle, $this->api_key, array( $this, 'log' ) );
+			$result = $api->payment_check( (string) $this->order_meta( $order, '_satdpaga_order_nsu' ), $tx, $slug );
 			if ( is_wp_error( $result ) || true !== ( $result['success'] ?? false ) || true !== ( $result['paid'] ?? false ) ) {
 				$this->log( 'Pagamento ainda não confirmado; pedido ' . $id );
 				return false;
@@ -530,8 +538,8 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			$amount = $this->cents( $result['amount'] ?? null );
 			$paid = $this->cents( $result['paid_amount'] ?? null );
 			$method = $this->field( $result, 'capture_method' );
-			$discount_bps = (int) $order->get_meta( '_infinitepay_pix_discount_bps' );
-			$discount_base = (int) $order->get_meta( '_infinitepay_pix_discount_base' );
+			$discount_bps = (int) $this->order_meta( $order, '_satdpaga_pix_discount_bps' );
+			$discount_base = (int) $this->order_meta( $order, '_satdpaga_pix_discount_base' );
 			$authorized_discount = 0;
 			if ( 'pix' === $method && $discount_base === $expected && $discount_bps > 0 && $discount_bps < 10000 ) {
 				$candidate = (int) round( $expected * $discount_bps / 10000 );
@@ -539,11 +547,11 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 			}
 			// Only the exact authorized Pix discount can reduce the required amount.
 			// Keep the original order total and amount binding; unexpected API semantics require manual review.
-			if ( $expected <= 0 || $amount !== $expected || $amount !== (int) $order->get_meta( '_infinitepay_link_total' ) || $paid < $amount - $authorized_discount || $order->is_paid() || $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
+			if ( $expected <= 0 || $amount !== $expected || $amount !== (int) $this->order_meta( $order, '_satdpaga_link_total' ) || $paid < $amount - $authorized_discount || $order->is_paid() || $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
 				$alert = hash( 'sha256', $expected . ':' . $amount );
-				if ( $alert !== $order->get_meta( '_infinitepay_review' ) ) {
+				if ( $alert !== $this->order_meta( $order, '_satdpaga_review' ) ) {
 					$order->add_order_note( 'InfinitePay: pagamento localizado, mas o pedido requer conferência manual (valor divergente, pedido encerrado ou pagamento adicional). Não houve baixa automática.' );
-					$order->update_meta_data( '_infinitepay_review', $alert );
+					$order->update_meta_data( '_satdpaga_review', $alert );
 					$order->save();
 				}
 				return false;
@@ -557,19 +565,19 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
                     return false;
                 }
             }
-            $claim = 'wc_ip_tx_' . hash( 'sha256', $tx );
-            if ( ! $this->reserve_transaction( $claim, $id ) ) {
+            $claim = 'satdpaga_tx_' . hash( 'sha256', $tx );
+            if ( ! $this->reserve_transaction( $claim, $id, $tx ) ) {
                 $this->security_alert( $order, 'transação já reservada' );
                 return false;
             }
 			$method = $this->field( $result, 'capture_method' );
 			$installments = absint( $result['installments'] ?? 0 );
-			$order->update_meta_data( '_infinitepay_transaction_nsu', $tx );
-			$order->update_meta_data( '_infinitepay_slug', $slug );
-			$order->update_meta_data( '_infinitepay_capture_method', $method );
-			$order->update_meta_data( '_infinitepay_paid_amount', $paid );
-			$order->update_meta_data( '_infinitepay_applied_discount_cents', $authorized_discount );
-			$order->update_meta_data( '_infinitepay_installments', $installments );
+			$order->update_meta_data( '_satdpaga_transaction_nsu', $tx );
+			$order->update_meta_data( '_satdpaga_slug', $slug );
+			$order->update_meta_data( '_satdpaga_capture_method', $method );
+			$order->update_meta_data( '_satdpaga_paid_amount', $paid );
+			$order->update_meta_data( '_satdpaga_applied_discount_cents', $authorized_discount );
+			$order->update_meta_data( '_satdpaga_installments', $installments );
 			$order->save();
 			if ( $authorized_discount > 0 ) $order->add_order_note( sprintf( 'InfinitePay: desconto Pix autorizado de R$ %s. Total original preservado; conciliar com o valor efetivamente pago.', number_format( $authorized_discount / 100, 2, ',', '.' ) ) );
 			$order->payment_complete( $tx );
@@ -581,8 +589,13 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		}
 	}
 
-    private function reserve_transaction( $claim, $id ) {
+    private function reserve_transaction( $claim, $id, $tx ) {
         global $wpdb;
+        // Respect transaction reservations written by older editions, including incomplete payments.
+        $legacy_claim = 'wc_ip_tx_' . hash( 'sha256', $tx );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read existing security reservation without cache.
+        $legacy_owner = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $legacy_claim ) );
+        if ( $wpdb->last_error || ( null !== $legacy_owner && (string) $legacy_owner !== (string) $id ) ) return false;
         // INSERT IGNORE não sobrescreve o proprietário em caso de concorrência.
         // Não usar cache de opções para esta reserva de segurança.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic payment lock or transaction reservation requires an uncached database operation.
@@ -595,8 +608,8 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 
     private function security_alert( $order, $reason ) {
         // Um aviso por motivo para evitar inundar notas do pedido.
-        $key = '_infinitepay_alert_' . md5( $reason );
-        if ( ! $order->get_meta( $key ) ) {
+        $key = '_satdpaga_alert_' . md5( $reason );
+        if ( ! $this->order_meta( $order, $key ) ) {
             $order->add_order_note( 'InfinitePay: alerta de segurança (' . $reason . '). Nenhuma baixa automática.' );
             $order->update_meta_data( $key, 1 );
             $order->save();
@@ -614,8 +627,8 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		$closed = $order->has_status( array( 'cancelled', 'refunded' ) );
 		$state = $paid ? 'paid' : ( $closed ? 'closed' : 'pending' );
 		$endpoint = add_query_arg( 'status', '1', $this->get_callback_url( $order ) );
-		wp_enqueue_style( 'wc-infinitepay-return', WC_INFINITEPAY_URL . 'assets/return.css', array(), WC_INFINITEPAY_VERSION );
-		wp_enqueue_script( 'wc-infinitepay-return', WC_INFINITEPAY_URL . 'assets/js/return.js', array(), WC_INFINITEPAY_VERSION, true );
+		wp_enqueue_style( 'satdpaga-return', SATDPAGA_URL . 'assets/return.css', array(), SATDPAGA_VERSION );
+		wp_enqueue_script( 'satdpaga-return', SATDPAGA_URL . 'assets/js/return.js', array(), SATDPAGA_VERSION, true );
 		?>
 		<section class="satdz-ip satdz-ip--<?php echo esc_attr( $state ); ?>" data-ip-status="<?php echo esc_url( $endpoint ); ?>" data-ip-state="<?php echo esc_attr( $state ); ?>" aria-live="polite">
 			<span class="satdz-ip__icon" aria-hidden="true"><?php echo $paid ? '✓' : ( $closed ? '!' : '…' ); ?></span>
@@ -755,7 +768,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 		);
 		if ( $webhook ) {
 			$args['webhook'] = 1;
-            $token = (string) $order->get_meta( '_infinitepay_webhook_token' );
+            $token = (string) $this->order_meta( $order, '_satdpaga_webhook_token' );
             if ( $token ) {
                 unset( $args['key'] );
                 $args['token'] = $token;
@@ -815,7 +828,7 @@ class WC_InfinitePay_Gateway extends WC_Payment_Gateway {
 	 */
 	public function log( $message ) {
 		if ( $this->debug && isset( $this->logger ) ) {
-			$this->logger->info( $message, array( 'source' => 'infinitepay' ) );
+			$this->logger->info( $message, array( 'source' => 'satdpaga_infinitepay' ) );
 		}
 	}
 }
