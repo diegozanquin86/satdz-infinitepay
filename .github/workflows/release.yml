@@ -12,11 +12,14 @@ jobs:
       - name: Validar PHP e pacote
         run: |
           find . -name '*.php' -print0 | xargs -0 -n1 php -l
+          sed -n "s/.*require_once SATDPAGA_PATH \. '\([^']*\)';.*/\1/p" wc-infinitepay.php > /tmp/satdpaga-includes.txt
+          test "$(wc -l < /tmp/satdpaga-includes.txt)" -eq 3
+          while IFS= read -r path; do test -f "$path" || exit 1; done < /tmp/satdpaga-includes.txt
           test ! -f includes/class-wc-infinitepay-updater.php
           ! grep -q 'Update URI:' wc-infinitepay.php
           ! grep -q 'class-wc-infinitepay-updater.php' wc-infinitepay.php
-          grep -F "'SATDPAGA_VERSION', '1.4.1'" wc-infinitepay.php
-          grep -F "Stable tag: 1.4.1" readme.txt
+          grep -F "'SATDPAGA_VERSION', '1.4.2'" wc-infinitepay.php
+          grep -F "Stable tag: 1.4.2" readme.txt
       - name: Gerar pacote para revisão
         run: |
           mkdir -p build/satdz-payment-gateway
@@ -26,5 +29,5 @@ jobs:
           zip -r "../satdz-payment-gateway.zip" satdz-payment-gateway
       - uses: actions/upload-artifact@v4
         with:
-          name: wordpress-org-1.4.1
+          name: wordpress-org-1.4.2
           path: satdz-payment-gateway.zip
