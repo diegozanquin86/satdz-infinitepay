@@ -15,8 +15,8 @@ jobs:
           test ! -f includes/class-wc-infinitepay-updater.php
           ! grep -q 'Update URI:' wc-infinitepay.php
           ! grep -q 'class-wc-infinitepay-updater.php' wc-infinitepay.php
-          grep -F "'WC_INFINITEPAY_VERSION', '1.4.0'" wc-infinitepay.php
-          grep -F "Stable tag: 1.4.0" readme.txt
+          grep -F "'SATDPAGA_VERSION', '1.4.1'" wc-infinitepay.php
+          grep -F "Stable tag: 1.4.1" readme.txt
       - name: Gerar pacote para revisão
         run: |
           mkdir -p build/satdz-payment-gateway
@@ -26,5 +26,5 @@ jobs:
           zip -r "../satdz-payment-gateway.zip" satdz-payment-gateway
       - uses: actions/upload-artifact@v4
         with:
-          name: wordpress-org-1.4.0
+          name: wordpress-org-1.4.1
           path: satdz-payment-gateway.zip
