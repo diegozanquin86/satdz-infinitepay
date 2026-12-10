@@ -2,22 +2,22 @@
 /**
  * Integração do gateway InfinitePay com o checkout em blocos do WooCommerce.
  *
- * @package WC_InfinitePay
+ * @package SATDPAGA_InfinitePay
  */
 
 defined( 'ABSPATH' ) || exit;
 
 use Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType;
 
-final class WC_InfinitePay_Blocks_Support extends AbstractPaymentMethodType {
+final class SATDPAGA_InfinitePay_Blocks_Support extends AbstractPaymentMethodType {
 
-	protected $name = 'infinitepay';
+	protected $name = 'satdpaga_infinitepay';
 
 	/** @var array */
 	protected $settings;
 
 	public function initialize() {
-		$this->settings = get_option( 'woocommerce_infinitepay_settings', array() );
+		$this->settings = get_option( 'woocommerce_satdpaga_infinitepay_settings', array() );
 	}
 
 	public function is_active() {
@@ -25,13 +25,13 @@ final class WC_InfinitePay_Blocks_Support extends AbstractPaymentMethodType {
 	}
 
 	public function get_payment_method_script_handles() {
-		$handle = 'wc-infinitepay-blocks';
+		$handle = 'satdpaga-blocks';
 
 		wp_register_script(
 			$handle,
-			WC_INFINITEPAY_URL . 'assets/js/blocks.js',
+			SATDPAGA_URL . 'assets/js/blocks.js',
 			array( 'wc-blocks-registry', 'wc-settings', 'wp-element', 'wp-html-entities', 'wp-i18n' ),
-			WC_INFINITEPAY_VERSION,
+			SATDPAGA_VERSION,
 			true
 		);
 
