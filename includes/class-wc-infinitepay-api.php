@@ -2,12 +2,12 @@
 /**
  * Cliente HTTP para a API do Checkout Integrado da InfinitePay.
  *
- * @package WC_InfinitePay
+ * @package SATDPAGA_InfinitePay
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class WC_InfinitePay_API {
+class SATDPAGA_InfinitePay_API {
 
 	const BASE_URL = 'https://api.checkout.infinitepay.io';
 
@@ -138,11 +138,11 @@ class WC_InfinitePay_API {
 
 		if ( $code < 200 || $code >= 300 ) {
 			/* translators: %d: HTTP response status code. */
-			return new WP_Error( 'infinitepay_http_error', sprintf( __( 'A InfinitePay retornou o status HTTP %d.', 'satdz-payment-gateway' ), $code ) );
+			return new WP_Error( 'satdpaga_http_error', sprintf( __( 'A InfinitePay retornou o status HTTP %d.', 'satdz-payment-gateway' ), $code ) );
 		}
 
 		if ( ! is_array( $data ) ) {
-			return new WP_Error( 'infinitepay_invalid_json', __( 'Resposta inválida da InfinitePay.', 'satdz-payment-gateway' ) );
+			return new WP_Error( 'satdpaga_invalid_json', __( 'Resposta inválida da InfinitePay.', 'satdz-payment-gateway' ) );
 		}
 
 		return $data;
