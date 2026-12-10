@@ -2,7 +2,7 @@
 	const { registerPaymentMethod } = window.wc.wcBlocksRegistry;
 	const { createElement } = window.wp.element;
 	const { decodeEntities } = window.wp.htmlEntities;
-	const settings = window.wc.wcSettings.getSetting( 'infinitepay_data', {} );
+	const settings = window.wc.wcSettings.getSetting( 'satdpaga_infinitepay_data', {} );
 
 	const label = decodeEntities( settings.title ) || 'InfinitePay';
 
@@ -15,7 +15,7 @@
 	};
 
 	registerPaymentMethod( {
-		name: 'infinitepay',
+		name: 'satdpaga_infinitepay',
 		label: label,
 		content: createElement( Content, null ),
 		edit: createElement( Content, null ),
