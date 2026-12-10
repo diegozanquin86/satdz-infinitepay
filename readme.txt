@@ -2,6 +2,7 @@
 Contributors: flavio
 Tags: payments, infinitepay, pix, credit card, woocommerce
 Requires at least: 6.0
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 1.4.0
 License: GPLv2 or later
@@ -52,5 +53,5 @@ Through WordPress.org after approval. This edition has no external updater.
 == Changelog ==
 
 = 1.4.0 =
-* Candidate for WordPress.org review. Removed external updater, adapted plugin name and text domain, documented external service and corrected translation and input handling findings. Payment locks and token-based callback authentication retained. Compatibility testing and Plugin Check validation pending.
+* Candidate for WordPress.org review. Removed external updater, adapted plugin name and text domain, documented external service and corrected translation and input handling findings. Payment locks and token-based callback authentication retained. Basic Pix and credit card payments, return to store and order confirmation tested on WordPress 7.2 with PHP 8.5. Pix discount displayed correctly without shipping; separate shipping-inclusive reconciliation test and final Plugin Check remain pending.
 
