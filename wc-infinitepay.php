@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SATDZ Payment Gateway for WooCommerce
  * Description: Meio de pagamento InfinitePay (Checkout Integrado) para WooCommerce. Redireciona o cliente para o checkout da InfinitePay e confirma o pagamento de volta na loja.
- * Version:     1.4.1
+ * Version:     1.4.2
  * Author:      Diego ZANQUIN
  * Author URI:  https://satdzz.com.br
  * License:     GPLv2 or later
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SATDPAGA_VERSION', '1.4.1' );
+define( 'SATDPAGA_VERSION', '1.4.2' );
 define( 'SATDPAGA_FILE', __FILE__ );
 define( 'SATDPAGA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SATDPAGA_URL', plugin_dir_url( __FILE__ ) );
@@ -93,7 +93,7 @@ add_action( 'woocommerce_blocks_loaded', function () {
 		return;
 	}
 
-	require_once SATDPAGA_PATH . 'includes/class-satdpaga-blocks.php';
+	require_once SATDPAGA_PATH . 'includes/class-wc-infinitepay-blocks.php';
 
 	add_action(
 		'woocommerce_blocks_payment_method_type_registration',
