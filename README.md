@@ -1,6 +1,6 @@
 # SATDZ Payment Gateway for WooCommerce
 
-Edição 1.4.1 candidata à revisão do WordPress.org. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição serão fornecidas exclusivamente pelo WordPress.org após aprovação. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
+Edição 1.4.2 candidata à revisão do WordPress.org. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição serão fornecidas exclusivamente pelo WordPress.org após aprovação. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
 
 Testes básicos de integração concluídos em WordPress 7.2 e PHP 8.5. Revisão final e aprovação ainda pendentes.
 
@@ -23,3 +23,7 @@ Documentação em inglês, nome e slug próprios, comentários para tradutores, 
 - A configuração do novo gateway precisa ser refeita; a constante opcional passa a ser `SATDPAGA_API_KEY`.
 - Créditos: diegozanquin e flavio. Links diretos dos termos, privacidade e contrato InfinitePay no readme.txt.
 - A edição 1.4.1 ainda precisa de testes e novo Plugin Check. Não substituir o plugin da loja original.
+
+## 1.4.2
+
+Corrigido o caminho de carregamento da integração com WooCommerce Blocks que apontava para um arquivo inexistente na 1.4.1. A lógica de pagamento permanece inalterada. Adicionada validação de arquivos referenciados no workflow. Testes de ativação e pagamento ainda pendentes.
