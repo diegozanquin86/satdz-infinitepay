@@ -1,10 +1,10 @@
-=== SATDZ Payment Gateway for WooCommerce ===
+=== Payment Gateway for InfinitePay ===
 Contributors: diegozanquin
 Tags: payments, infinitepay, pix, credit card, woocommerce
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -63,6 +63,9 @@ Through WordPress.org after approval. This edition has no external updater.
 6. Payment confirmation and return to the store.
 
 == Changelog ==
+
+= 1.4.3 =
+* Renamed the plugin to Payment Gateway for InfinitePay. Payment behavior, settings, identifiers and compatibility remain unchanged.
 
 = 1.4.2 =
 * Fixed the WooCommerce Blocks include path after the prefix changes. The payment logic is unchanged from 1.4.1. Requires activation and integration tests before resubmission.
