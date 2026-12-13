@@ -1,0 +1,1 @@
+Imagens da página pública do plugin no WordPress.org. Enviar icon-128x128.png, icon-256x256.png, banner-772x250.jpg e banner-1544x500.jpg aqui. Não incluir credenciais nem dados pessoais. Confirmar autorização de uso das marcas e evitar aparência de afiliação oficial antes de publicar. O workflow separado publica apenas estes quatro arquivos na pasta SVN assets.
