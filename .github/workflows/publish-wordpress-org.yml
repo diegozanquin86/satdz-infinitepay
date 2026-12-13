@@ -1,0 +1,121 @@
+name: Publicar no WordPress.org
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versao aprovada e testada'
+        required: true
+        default: '1.4.2'
+        type: string
+      source_commit:
+        description: 'Commit testado da branch wordpress-org'
+        required: true
+        default: '598551a2f80d46a06b6b396384fa91545b50ef16'
+        type: string
+      publish:
+        description: 'Confirmo a publicacao oficial desta versao'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordpress-org-svn-publication
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      SVN_URL: https://plugins.svn.wordpress.org/satdz-payment-gateway
+    steps:
+      - name: Baixar branch oficial
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: wordpress-org
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validar e preparar somente o codigo testado
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$SOURCE_COMMIT" HEAD
+          mkdir -p "$RUNNER_TEMP/wp-release"
+          git archive "$SOURCE_COMMIT" assets includes wc-infinitepay.php index.php readme.txt README.md LICENSE.txt SECURITY.md | tar -x -C "$RUNNER_TEMP/wp-release"
+          cd "$RUNNER_TEMP/wp-release"
+          test -z "$(find . -type l -print)"
+          actual=$(sed -nE 's/^[[:space:]]*\* Version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)[[:space:]]*$/\1/p' wc-infinitepay.php)
+          test "$actual" = "$VERSION"
+          grep -Fx "Stable tag: $VERSION" readme.txt
+          grep -F "'SATDPAGA_VERSION', '$VERSION'" wc-infinitepay.php
+          grep -Eq 'Text Domain:[[:space:]]+satdz-payment-gateway' wc-infinitepay.php
+          test ! -f includes/class-wc-infinitepay-updater.php
+          ! grep -Eq 'Update URI:|class-wc-infinitepay-updater.php' wc-infinitepay.php
+          find . -name '*.php' -print0 | xargs -0 -r -n1 php -l
+          sed -n "s/.*require_once SATDPAGA_PATH \. '\([^']*\)';.*/\1/p" wc-infinitepay.php > "$RUNNER_TEMP/wp-includes.txt"
+          test -s "$RUNNER_TEMP/wp-includes.txt"
+          while IFS= read -r path; do test -f "$path"; done < "$RUNNER_TEMP/wp-includes.txt"
+
+      - name: Preparar SVN sem publicar
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v svn >/dev/null || ! command -v rsync >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y subversion rsync
+          fi
+          svn checkout --non-interactive --depth immediates "$SVN_URL" "$RUNNER_TEMP/wp-svn"
+          cd "$RUNNER_TEMP/wp-svn"
+          test -d trunk && test -d tags && test -d assets
+          svn update --non-interactive --set-depth infinity trunk
+          svn update --non-interactive --set-depth immediates tags
+          test ! -e "tags/$VERSION" || { echo 'Esta versao ja possui tag no SVN. Nao sera sobrescrita.'; exit 1; }
+          if [[ -f trunk/readme.txt ]]; then
+            current=$(sed -nE 's/^Stable tag:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)[[:space:]]*$/\1/p' trunk/readme.txt)
+            test -n "$current"
+            dpkg --compare-versions "$VERSION" gt "$current" || { echo 'A nova versao deve ser superior a atual.'; exit 1; }
+          fi
+          rsync -a --delete --exclude='.svn' "$RUNNER_TEMP/wp-release/" trunk/
+          python3 - <<'PY'
+          import subprocess
+          import xml.etree.ElementTree as ET
+          root = ET.fromstring(subprocess.check_output(["svn", "status", "--xml", "trunk"]))
+          missing = [e.attrib["path"] for e in root.iter("entry") if e.find("wc-status").attrib["item"] == "missing"]
+          removed = []
+          for path in sorted(missing, key=lambda p: (p.count("/"), p)):
+              if any(path.startswith(parent + "/") for parent in removed):
+                  continue
+              subprocess.run(["svn", "delete", "--force", "--", path], check=True)
+              removed.append(path)
+          PY
+          svn add --force --no-ignore trunk
+          svn copy trunk "tags/$VERSION"
+          svn status
+          echo "Versao preparada: $VERSION; commit: $SOURCE_COMMIT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar versao confirmada no WordPress.org
+        if: inputs.publish
+        shell: bash
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
+          cd "$RUNNER_TEMP/wp-svn"
+          svn commit trunk "tags/$VERSION" --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password "$SVN_PASSWORD" -m "Release $VERSION"
+          echo "Commit SVN concluido. Confira eventual confirmacao de release no WordPress.org." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Informar simulacao
+        if: '!inputs.publish'
+        run: echo 'Simulacao concluida. Nenhum arquivo foi publicado.' >> "$GITHUB_STEP_SUMMARY"
