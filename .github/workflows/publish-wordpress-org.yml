@@ -6,12 +6,12 @@ on:
       version:
         description: 'Versao aprovada e testada'
         required: true
-        default: '1.4.2'
+        default: '1.4.3'
         type: string
       source_commit:
         description: 'Commit testado da branch wordpress-org'
         required: true
-        default: '598551a2f80d46a06b6b396384fa91545b50ef16'
+        default: '5b4bc04a784be899f4ec1ed9f91ff412fcf42de8'
         type: string
       publish:
         description: 'Confirmo a publicacao oficial desta versao'
@@ -65,6 +65,25 @@ jobs:
           sed -n "s/.*require_once SATDPAGA_PATH \. '\([^']*\)';.*/\1/p" wc-infinitepay.php > "$RUNNER_TEMP/wp-includes.txt"
           test -s "$RUNNER_TEMP/wp-includes.txt"
           while IFS= read -r path; do test -f "$path"; done < "$RUNNER_TEMP/wp-includes.txt"
+
+      - name: Gerar ZIP instalavel para testes
+        if: '!inputs.publish'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wp-test-package/satdz-payment-gateway"
+          cp -a "$RUNNER_TEMP/wp-release/." "$RUNNER_TEMP/wp-test-package/satdz-payment-gateway/"
+          cd "$RUNNER_TEMP/wp-test-package"
+          zip -q -r "$RUNNER_TEMP/satdz-payment-gateway.zip" satdz-payment-gateway
+          unzip -t "$RUNNER_TEMP/satdz-payment-gateway.zip"
+
+      - name: Disponibilizar ZIP de teste
+        if: '!inputs.publish'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: satdz-payment-gateway-${{ inputs.version }}-teste
+          path: ${{ runner.temp }}/satdz-payment-gateway.zip
+          if-no-files-found: error
 
       - name: Preparar SVN sem publicar
         shell: bash
