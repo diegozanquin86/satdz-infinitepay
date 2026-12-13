@@ -53,6 +53,15 @@ No. The delivery address option does not control mandatory card billing fields.
 
 Through WordPress.org after approval. This edition has no external updater.
 
+== Screenshots ==
+
+1. Enable InfinitePay and configure the merchant InfiniteTag.
+2. Create an API key in the InfinitePay account.
+3. Enter the optional API key and configure delivery address preferences.
+4. Configure Pix discounts, payment link validity and debug logs.
+5. Hosted checkout with Pix and credit card payment options.
+6. Payment confirmation and return to the store.
+
 == Changelog ==
 
 = 1.4.2 =
