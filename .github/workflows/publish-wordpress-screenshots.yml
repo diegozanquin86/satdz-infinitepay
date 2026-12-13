@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'Confirmo a publicacao dos seis prints e suas legendas'
+        description: 'Confirmo a publicacao dos seis prints, legendas e ajuste de colaboradores'
         required: true
         default: false
         type: boolean
@@ -51,14 +51,18 @@ jobs:
               assert hashlib.sha1(blob).hexdigest() == sha, f"Print {i} foi alterado; revisar antes de publicar"
           PY
           git show 598551a2f80d46a06b6b396384fa91545b50ef16:readme.txt > "$RUNNER_TEMP/readme-original.txt"
-          git show 3d05de912753e8e59ce2af5dbd7bb0af60f664f6:readme.txt > "$RUNNER_TEMP/readme-legendas.txt"
+          git show 3d05de912753e8e59ce2af5dbd7bb0af60f664f6:readme.txt > "$RUNNER_TEMP/readme-legendas-anterior.txt"
+          git show db89a9ab5c4a1549ebd313cfc65ac088428b6c98:readme.txt > "$RUNNER_TEMP/readme-legendas.txt"
           python3 - <<'PY'
           import os, pathlib, re
           p = pathlib.Path(os.environ["RUNNER_TEMP"])
           old = (p / "readme-original.txt").read_text()
           new = (p / "readme-legendas.txt").read_text()
           assert "Stable tag: 1.4.2" in old and "Stable tag: 1.4.2" in new
-          assert re.sub(r"== Screenshots ==\n\n.*?(?=^== Changelog ==)", "", new, count=1, flags=re.S|re.M) == old
+          previous = (p / "readme-legendas-anterior.txt").read_text()
+          assert re.sub(r"== Screenshots ==\n\n.*?(?=^== Changelog ==)", "", previous, count=1, flags=re.S|re.M) == old
+          assert previous.count("Contributors: diegozanquin, flavio\n") == 1
+          assert new == previous.replace("Contributors: diegozanquin, flavio\n", "Contributors: diegozanquin\n", 1)
           section = new.split("== Screenshots ==\n", 1)[1].split("== Changelog ==", 1)[0]
           assert re.findall(r"^(\d+)\. ", section, re.M) == list("123456")
           PY
@@ -77,7 +81,7 @@ jobs:
           svn update --non-interactive --set-depth immediates trunk tags/1.4.2 assets
           for p in trunk/readme.txt tags/1.4.2/readme.txt; do
             test -f "$p"
-            if ! cmp -s "$p" "$RUNNER_TEMP/readme-original.txt" && ! cmp -s "$p" "$RUNNER_TEMP/readme-legendas.txt"; then
+            if ! cmp -s "$p" "$RUNNER_TEMP/readme-original.txt" && ! cmp -s "$p" "$RUNNER_TEMP/readme-legendas-anterior.txt" && ! cmp -s "$p" "$RUNNER_TEMP/readme-legendas.txt"; then
               echo "O readme publicado mudou; interrompendo para evitar sobrescrever alteracoes."
               exit 1
             fi
@@ -102,7 +106,7 @@ jobs:
           set -euo pipefail
           test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
           cd "$RUNNER_TEMP/wp-screenshots"
-          svn commit trunk/readme.txt tags/1.4.2/readme.txt assets/screenshot-{1,2,3,4,5,6}.png --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password "$SVN_PASSWORD" -m "Add six documentation screenshots and captions"
+          svn commit trunk/readme.txt tags/1.4.2/readme.txt assets/screenshot-{1,2,3,4,5,6}.png --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password "$SVN_PASSWORD" -m "Add screenshots and update public contributor listing"
           echo 'Publicacao de prints e legendas concluida. Versao 1.4.2 preservada.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Simulacao
