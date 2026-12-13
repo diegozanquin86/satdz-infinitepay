@@ -1,8 +1,8 @@
-# SATDZ Payment Gateway for WooCommerce
+# Payment Gateway for InfinitePay
 
-Edição 1.4.2 candidata à revisão do WordPress.org. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição serão fornecidas exclusivamente pelo WordPress.org após aprovação. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
+Edição 1.4.3, preparada para publicação no WordPress.org após testes. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição são distribuídas exclusivamente pelo WordPress.org. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
 
-Testes básicos de integração concluídos em WordPress 7.2 e PHP 8.5. Revisão final e aprovação ainda pendentes.
+Testes básicos de integração concluídos em WordPress 7.2 e PHP 8.5. A edição 1.4.2 foi aprovada; a edição 1.4.3 ainda precisa de validação.
 
 ## Revisão do Plugin Check
 
@@ -27,3 +27,7 @@ Documentação em inglês, nome e slug próprios, comentários para tradutores, 
 ## 1.4.2
 
 Corrigido o caminho de carregamento da integração com WooCommerce Blocks que apontava para um arquivo inexistente na 1.4.1. A lógica de pagamento permanece inalterada. Adicionada validação de arquivos referenciados no workflow. Testes de ativação e pagamento ainda pendentes.
+
+## 1.4.3
+
+Novo nome de exibição: Payment Gateway for InfinitePay. A lista pública de colaboradores, as seis capturas e seus créditos originais foram preservados conforme a documentação atual. Sem alterações na lógica de pagamentos. Validar antes de publicar.
