@@ -60,9 +60,15 @@ Pelo WordPress.org após a aprovação. Esta edição não possui atualizador ex
 
 ## Histórico de alterações
 
+### 1.4.4
+
+* Exibe o desconto Pix confirmado e o valor efetivamente pago no resumo do pedido e no painel administrativo do WooCommerce. Os totais contábeis e saldos de reembolso não são recalculados.
+* Inclui as alterações da versão de teste 1.4.3, não publicada.
+
 ### 1.4.3
 
 * Plugin renomeado para Payment Gateway for InfinitePay. O comportamento dos pagamentos, as configurações, os identificadores e a compatibilidade permanecem inalterados.
+* Exibe o valor confirmado e o desconto Pix autorizado na página de confirmação do pedido, sem alterar o total original.
 
 ### 1.4.2
 
