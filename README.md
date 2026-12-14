@@ -1,8 +1,8 @@
 # Payment Gateway for InfinitePay
 
-Edição 1.4.3, preparada para publicação no WordPress.org após testes. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição são distribuídas exclusivamente pelo WordPress.org. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
+Edição 1.4.4, preparada para publicação no WordPress.org após testes. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição são distribuídas exclusivamente pelo WordPress.org. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
 
-Testes básicos de integração concluídos em WordPress 7.2 e PHP 8.5. A edição 1.4.2 foi aprovada; a edição 1.4.3 ainda precisa de validação.
+Testes básicos de integração concluídos em WordPress 7.2 e PHP 8.5. A edição 1.4.2 foi aprovada; a edição 1.4.4 ainda precisa de validação.
 
 ## Revisão do Plugin Check
 
@@ -31,3 +31,7 @@ Corrigido o caminho de carregamento da integração com WooCommerce Blocks que a
 ## 1.4.3
 
 Novo nome de exibição: Payment Gateway for InfinitePay. A lista pública de colaboradores, as seis capturas e seus créditos originais foram preservados conforme a documentação atual. Sem alterações na lógica de pagamentos. Validar antes de publicar.
+
+## 1.4.4
+
+Versão de teste para distinguir a nova atualização da 1.4.3 (não publicada). Exibe desconto Pix e valor confirmado no resumo do cliente e no painel administrativo. Não recalcula os totais contábeis nem os saldos de reembolso. Revalidar a apresentação antes de publicar.
