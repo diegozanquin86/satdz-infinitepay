@@ -4,7 +4,7 @@ Tags: payments, infinitepay, pix, credit card, woocommerce
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.4
+Stable tag: 1.4.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -63,6 +63,9 @@ Through WordPress.org after approval. This edition has no external updater.
 6. Payment confirmation and return to the store.
 
 == Changelog ==
+
+= 1.4.5 =
+* Experimental: reconcile verified Pix discounts on merchandise line totals before payment completion, for newly created tax-free orders without other discounts. Shipping and fees remain unchanged. Existing orders and unsupported cases retain the 1.4.4 display behavior. Not ready for public distribution until integration and refund tests are complete.
 
 = 1.4.4 =
 * Show confirmed Pix discounts and captured amounts in the WooCommerce order summary and admin order totals. Native accounting totals and refund balances are not recalculated.
