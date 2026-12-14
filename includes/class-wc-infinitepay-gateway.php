@@ -640,7 +640,7 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 			$confirmed_discount = $paid ? $this->cents( $this->order_meta( $order, '_satdpaga_applied_discount_cents' ) ) : -1;
 			$is_pix = $paid && 'pix' === $this->order_meta( $order, '_satdpaga_capture_method' );
 			?>
-			<p class="satdz-ip__order">Pedido #<?php echo esc_html( $order->get_order_number() ); ?> &middot; <?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></p>
+			<p class="satdz-ip__order">Pedido #<?php echo esc_html( $order->get_order_number() ); ?> &middot; <?php esc_html_e( 'Total do pedido:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></p>
 			<?php if ( $confirmed_amount > 0 ) : ?>
 				<?php if ( $is_pix && $confirmed_discount > 0 ) : ?>
 					<p><?php esc_html_e( 'Desconto Pix:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( wc_price( $confirmed_discount / 100, array( 'currency' => $order->get_currency() ) ) ); ?></p>
