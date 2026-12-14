@@ -6,12 +6,12 @@ on:
       version:
         description: 'Versao aprovada e testada'
         required: true
-        default: '1.4.3'
+        default: '1.4.4'
         type: string
       source_commit:
         description: 'Commit testado da branch wordpress-org'
         required: true
-        default: '824275427542dfbed3d04bbc918f7b25cffba07c'
+        default: 'e63801f6e1378f2846fa6263aff5bfa82b82a9dd'
         type: string
       publish:
         description: 'Confirmo a publicacao oficial desta versao'
