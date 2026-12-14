@@ -11,7 +11,7 @@ on:
       source_commit:
         description: 'Commit testado da branch wordpress-org'
         required: true
-        default: '5b4bc04a784be899f4ec1ed9f91ff412fcf42de8'
+        default: '509a26ad7cc85642a390fec976fc4e4ccbda93e8'
         type: string
       publish:
         description: 'Confirmo a publicacao oficial desta versao'
