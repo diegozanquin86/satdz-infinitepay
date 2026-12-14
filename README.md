@@ -1,6 +1,6 @@
 # Payment Gateway for InfinitePay
 
-Edição 1.4.4, preparada para publicação no WordPress.org após testes. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição são distribuídas exclusivamente pelo WordPress.org. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
+Edição experimental 1.4.5, preparada para publicação no WordPress.org após testes. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição são distribuídas exclusivamente pelo WordPress.org. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
 
 Testes básicos de integração concluídos em WordPress 7.2 e PHP 8.5. A edição 1.4.2 foi aprovada; a edição 1.4.4 ainda precisa de validação.
 
@@ -35,3 +35,7 @@ Novo nome de exibição: Payment Gateway for InfinitePay. A lista pública de co
 ## 1.4.4
 
 Versão de teste para distinguir a nova atualização da 1.4.3 (não publicada). Exibe desconto Pix e valor confirmado no resumo do cliente e no painel administrativo. Não recalcula os totais contábeis nem os saldos de reembolso. Revalidar a apresentação antes de publicar.
+
+## 1.4.5 — laboratório
+
+Piloto restrito a novas cobranças Pix, sem impostos ou descontos anteriores, com validação do desconto confirmado e plano persistido para evitar duplicação. Não altera pedidos antigos. Não publicar sem testes em WooCommerce real, incluindo frete, cartão, repetição de webhook, HPOS, relatórios e reembolso. Casos não suportados mantêm a apresentação da 1.4.4.
