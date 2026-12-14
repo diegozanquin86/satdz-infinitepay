@@ -48,6 +48,20 @@ function satdpaga_init() {
 		return $gateways;
 	} );
 
+	// Show verified Pix receipts without altering the native accounting total.
+	add_filter( 'woocommerce_get_order_item_totals', function ( $rows, $order ) {
+		if ( ! $order instanceof WC_Order || ! in_array( $order->get_payment_method(), array( 'satdpaga_infinitepay', 'infinitepay' ), true ) ) {
+			return $rows;
+		}
+		return satdpaga_gateway()->display_pix_order_totals( $rows, $order );
+	}, 20, 2 );
+	add_action( 'woocommerce_admin_order_totals_after_total', function ( $order_id ) {
+		$order = wc_get_order( $order_id );
+		if ( $order instanceof WC_Order && in_array( $order->get_payment_method(), array( 'satdpaga_infinitepay', 'infinitepay' ), true ) ) {
+			satdpaga_gateway()->display_admin_pix_totals( $order_id );
+		}
+	}, 20 );
+
 	// Register callbacks independently of checkout gateway instantiation.
 	add_action( 'woocommerce_api_satdpaga_callback', function () { satdpaga_gateway()->handle_callback(); } );
 	// Compatibility for previously issued payment links. New links use the prefixed endpoint.
