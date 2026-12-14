@@ -635,7 +635,18 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 			<p class="satdz-ip__brand">INFINITEPAY &middot; PAGAMENTO</p>
 			<h2><?php echo esc_html( $paid ? 'Pagamento aprovado!' : ( $closed ? 'Pagamento não confirmado' : 'Aguardando confirmação do pagamento' ) ); ?></h2>
 			<p><?php echo esc_html( $paid ? 'Obrigado pela sua compra! Seu pagamento foi confirmado e o pedido está registrado em nossa loja.' : ( $closed ? 'Confira a situação do pedido com nossa equipe.' : 'Estamos verificando o pagamento. Se você já pagou, não faça outro pagamento. Esta página verifica automaticamente a confirmação.' ) ); ?></p>
+			<?php
+			$confirmed_amount = $paid ? $this->cents( $this->order_meta( $order, '_satdpaga_paid_amount' ) ) : -1;
+			$confirmed_discount = $paid ? $this->cents( $this->order_meta( $order, '_satdpaga_applied_discount_cents' ) ) : -1;
+			$is_pix = $paid && 'pix' === $this->order_meta( $order, '_satdpaga_capture_method' );
+			?>
 			<p class="satdz-ip__order">Pedido #<?php echo esc_html( $order->get_order_number() ); ?> &middot; <?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></p>
+			<?php if ( $confirmed_amount > 0 ) : ?>
+				<?php if ( $is_pix && $confirmed_discount > 0 ) : ?>
+					<p><?php esc_html_e( 'Desconto Pix:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( wc_price( $confirmed_discount / 100, array( 'currency' => $order->get_currency() ) ) ); ?></p>
+				<?php endif; ?>
+				<p class="satdz-ip__order"><?php esc_html_e( 'Valor pago:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( wc_price( $confirmed_amount / 100, array( 'currency' => $order->get_currency() ) ) ); ?></p>
+			<?php endif; ?>
 			<?php if ( $paid ) : ?>
 			<a class="satdz-ip__button" href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>">Continuar comprando</a>
 			<?php elseif ( ! $closed ) : ?>
