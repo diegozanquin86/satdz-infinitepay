@@ -617,6 +617,84 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
         $this->log( 'Evento de segurança: ' . $reason . '; pedido ' . $order->get_id() );
     }
 
+	/**
+	 * Read the verified Pix discount for display only. Do not recalculate the
+	 * order or change its accounting, taxes or refundable balance.
+	 */
+	private function confirmed_pix_summary( $order ) {
+		if ( ! $this->valid_order( $order ) || ! $order->is_paid() || $order->has_status( array( 'cancelled', 'refunded' ) ) || (float) $order->get_total_refunded() > 0 ) {
+			return null;
+		}
+		if ( 'pix' !== $this->order_meta( $order, '_satdpaga_capture_method' ) ) {
+			return null;
+		}
+		$paid = $this->cents( $this->order_meta( $order, '_satdpaga_paid_amount' ) );
+		$discount = $this->cents( $this->order_meta( $order, '_satdpaga_applied_discount_cents' ) );
+		$original = (int) round( (float) $order->get_total() * 100 );
+		if ( $paid <= 0 || $discount <= 0 || $paid + $discount !== $original ) {
+			return null;
+		}
+		return array( 'paid' => $paid, 'discount' => $discount );
+	}
+
+	/**
+	 * Add the confirmed discount and actual amount paid to WooCommerce order
+	 * details and emails. Keep the stored original order total explicit.
+	 */
+	public function display_pix_order_totals( $rows, $order ) {
+		$summary = $this->confirmed_pix_summary( $order );
+		if ( ! $summary || ! isset( $rows['order_total'] ) ) {
+			return $rows;
+		}
+		$currency = array( 'currency' => $order->get_currency() );
+		$result = array();
+		foreach ( $rows as $key => $row ) {
+			if ( 'order_total' === $key ) {
+				$row['label'] = __( 'Total original do pedido:', 'satdz-payment-gateway' );
+				$result[ $key ] = $row;
+				$result['satdpaga_pix_discount'] = array(
+					'label' => __( 'Desconto Pix:', 'satdz-payment-gateway' ),
+					'value' => wc_price( -$summary['discount'] / 100, $currency ),
+				);
+				$result['satdpaga_actual_paid'] = array(
+					'label' => __( 'Valor pago via Pix:', 'satdz-payment-gateway' ),
+					'value' => wc_price( $summary['paid'] / 100, $currency ),
+				);
+			} else {
+				$result[ $key ] = $row;
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Show the captured amount in the native admin totals area. The core Paid
+	 * row uses the stored order total and is not a gateway receipt.
+	 */
+	public function display_admin_pix_totals( $order_id ) {
+		$order = wc_get_order( $order_id );
+		$summary = $this->confirmed_pix_summary( $order );
+		if ( ! $summary ) {
+			return;
+		}
+		$currency = array( 'currency' => $order->get_currency() );
+		?>
+		<tr>
+			<td class="label"><?php esc_html_e( 'Desconto Pix confirmado:', 'satdz-payment-gateway' ); ?></td>
+			<td width="1%"></td>
+			<td class="total"><?php echo wp_kses_post( wc_price( -$summary['discount'] / 100, $currency ) ); ?></td>
+		</tr>
+		<tr>
+			<td class="label label-highlight"><?php esc_html_e( 'Valor efetivamente pago via Pix:', 'satdz-payment-gateway' ); ?></td>
+			<td width="1%"></td>
+			<td class="total"><strong><?php echo wp_kses_post( wc_price( $summary['paid'] / 100, $currency ) ); ?></strong></td>
+		</tr>
+		<tr>
+			<td colspan="3"><small><?php esc_html_e( 'O campo Pago nativo do WooCommerce representa o total original do pedido. Para conciliação, utilize o valor confirmado acima. O saldo contábil e os reembolsos não foram recalculados.', 'satdz-payment-gateway' ); ?></small></td>
+		</tr>
+		<?php
+	}
+
 	public function render_confirmation( $id ) {
 		if ( $this->rendered ) return;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- External payment return/webhook uses order key or unique token and server-side payment verification, not a WordPress session nonce.
