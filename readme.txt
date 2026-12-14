@@ -66,6 +66,7 @@ Through WordPress.org after approval. This edition has no external updater.
 
 = 1.4.3 =
 * Renamed the plugin to Payment Gateway for InfinitePay. Payment behavior, settings, identifiers and compatibility remain unchanged.
+* Display the confirmed amount paid and authorized Pix discount on the order confirmation page without changing the original order total.
 
 = 1.4.2 =
 * Fixed the WooCommerce Blocks include path after the prefix changes. The payment logic is unchanged from 1.4.1. Requires activation and integration tests before resubmission.
