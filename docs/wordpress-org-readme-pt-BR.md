@@ -8,7 +8,7 @@ Receba pagamentos via Pix e cartão de crédito pelo checkout hospedado da Infin
 
 ## Descrição
 
-Uma integração independente e não oficial com a InfinitePay para lojas brasileiras que utilizam WooCommerce. Mantida por Diego ZANQUIN, com créditos a Flavio pelo código original.
+Uma integração independente e não oficial com a InfinitePay para lojas brasileiras que utilizam WooCommerce. Mantida por Diego ZANQUIN.
 
 * Checkout hospedado para Pix e cartão de crédito.
 * Confirmação de pagamento no servidor e processamento de webhooks.
