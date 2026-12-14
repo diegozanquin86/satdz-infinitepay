@@ -12,7 +12,7 @@ Accept Pix and credit card payments through the hosted InfinitePay checkout with
 
 == Description ==
 
-An independent, unofficial integration with InfinitePay for Brazilian WooCommerce stores. Maintained by Diego ZANQUIN, with credit to Flavio for the original code.
+An independent, unofficial integration with InfinitePay for Brazilian WooCommerce stores. Maintained by Diego ZANQUIN.
 
 * Hosted checkout for Pix and credit cards.
 * Server-side payment confirmation and webhook handling.
