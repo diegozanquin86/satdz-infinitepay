@@ -2,7 +2,7 @@
 
 Edição experimental 1.4.5, preparada para publicação no WordPress.org após testes. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição são distribuídas exclusivamente pelo WordPress.org. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
 
-Testes básicos de integração concluídos em WordPress 7.2 e PHP 8.5. A edição 1.4.2 foi aprovada; a edição 1.4.4 ainda precisa de validação.
+Testes básicos de integração concluídos em WordPress 7.2 e PHP 8.5. A edição 1.4.2 foi publicada. A edição 1.4.5 está em preparação para publicação.
 
 ## Revisão do Plugin Check
 
@@ -39,3 +39,11 @@ Versão de teste para distinguir a nova atualização da 1.4.3 (não publicada).
 ## 1.4.5 — laboratório
 
 Piloto restrito a novas cobranças Pix, sem impostos ou descontos anteriores, com validação do desconto confirmado e plano persistido para evitar duplicação. Não altera pedidos antigos. Não publicar sem testes em WooCommerce real, incluindo frete, cartão, repetição de webhook, HPOS, relatórios e reembolso. Casos não suportados mantêm a apresentação da 1.4.4.
+
+## Validação da 1.4.5 em 14/12/2026
+
+- Workflow de laboratório 49419646858: validação PHP e simulações aprovadas.
+- Pedido 12503: Pix de R$ 5,00 com desconto de R$ 0,35; total e campo Pago de R$ 4,65.
+- Pedido 12505: mercadoria de R$ 5,00, frete de R$ 29,49, desconto de R$ 0,35, total de R$ 34,14 confirmado no extrato.
+- Reembolso manual de R$ 34,14 registrado no WooCommerce; devolução pelo provedor não confirmada. Não há suporte a estorno automático.
+- Pendências: cartão na 1.4.5, Plugin Check, testes dos cenários com impostos/cupons, HPOS e relatórios. Não publicar antes de validar o candidato final.
