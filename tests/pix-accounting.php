@@ -90,3 +90,72 @@ class TestRefundWebhookApi extends SATDPAGA_InfinitePay_API {
 $api = new TestRefundWebhookApi( 'test' );
 $body = $api->create_link( array( 'order_nsu' => 'test', 'redirect_url' => 'https://example.com/return', 'webhook_url' => 'https://example.com/callback', 'items' => array() ) );
 check( array( 'paid', 'refunded' ) === $body['webhook']['events'] && 'https://example.com/callback' === $body['webhook']['url'], 'Documented paid/refunded subscription payload' );
+
+class TestTaxLine extends TestLine {
+	public $taxes;
+	public function __construct( $subtotal, $net, $subtax, $tax ) {
+		parent::__construct( $subtotal );
+		$this->total = $net;
+		$this->taxes = array( 'subtotal' => array( 1 => $subtax ), 'total' => array( 1 => $tax ) );
+	}
+	public function get_total_tax( $context = '' ) { return array_sum( $this->taxes['total'] ); }
+	public function get_subtotal_tax( $context = '' ) { return array_sum( $this->taxes['subtotal'] ); }
+	public function get_taxes( $context = '' ) { return $this->taxes; }
+	public function set_taxes( $taxes ) { $this->taxes = $taxes; }
+}
+class TestTaxRow {
+	public $tax, $compound = false;
+	public function __construct( $tax ) { $this->tax = $tax; }
+	public function get_compound() { return $this->compound; }
+	public function get_rate_percent() { return 10; }
+	public function get_rate_id() { return 1; }
+	public function get_shipping_tax_total() { return 0; }
+	public function get_tax_total( $context = '' ) { return $this->tax; }
+	public function set_tax_total( $v ) { $this->tax = $v; }
+	public function save() {}
+}
+class TestExtendedOrder extends TestOrder {
+	public $taxrows = array(), $discount_tax = 0;
+	public function get_items( $kind ) {
+		return 'tax' === $kind ? $this->taxrows : parent::get_items( $kind );
+	}
+	public function get_discount_tax( $context = '' ) { return $this->discount_tax; }
+	public function get_cart_tax( $context = '' ) { return $this->tax; }
+	public function get_shipping_tax( $context = '' ) { return 0; }
+	public function set_cart_tax( $v ) { $this->tax = $v; }
+	public function set_discount_tax( $v ) { $this->discount_tax = $v; }
+}
+$extended = $class->getMethod( 'apply_pix_accounting_extended' );
+$extended->setAccessible( true );
+function extended_test( $order, $original, $paid, $discount, $tx = 'test-tx' ) {
+	$GLOBALS['test_order'] = $order;
+	return $GLOBALS['extended']->invoke( $GLOBALS['gateway'], $order, $tx, $original, $paid, $discount );
+}
+function cents_test( $value ) { return (int) round( $value * 100 ); }
+$o = new TestExtendedOrder( array( 1 => 3.00 ) );
+$o->lines[1] = new TestTaxLine( 3, 3, .30, .30 );
+$o->taxrows[2] = new TestTaxRow( .30 );
+$o->tax = .30; $o->total = 3.30;
+check( 'applied' === extended_test( $o, 330, 307, 23 ), 'Taxed Pix 3.30 -> 3.07' );
+check( 279 === cents_test( $o->lines[1]->total ) && 28 === cents_test( $o->tax ) && 21 === cents_test( $o->discount ) && 2 === cents_test( $o->discount_tax ) && 307 === cents_test( $o->total ), 'Exact net, tax and total after Pix' );
+check( 28 === cents_test( $o->taxrows[2]->tax ) && 30 === cents_test( $o->lines[1]->get_subtotal_tax() ), 'Historical tax row updated, original tax subtotal preserved' );
+check( 'applied' === extended_test( $o, 330, 307, 23 ) && 307 === cents_test( $o->total ), 'Taxed webhook retry is idempotent' );
+check( 'review' === extended_test( $o, 330, 307, 23, 'other-tx' ), 'Taxed retry rejects unrelated transaction' );
+$o->total = 3.30; $o->tax = .30; $o->discount = 0; $o->discount_tax = 0;
+check( 'applied' === extended_test( $o, 330, 307, 23 ), 'Resume after item writes but before order save' );
+$o = new TestExtendedOrder( array( 1 => 5.00 ), 2.00 );
+$o->lines[1]->total = 4.00; $o->discount = 1.00; $o->total = 6.00; $o->coupon = true;
+check( 'applied' === extended_test( $o, 600, 572, 28 ), 'Coupon plus Pix and shipping' );
+check( 372 === cents_test( $o->lines[1]->total ) && 128 === cents_test( $o->discount ) && 200 === cents_test( $o->extras[0]->total ) && $o->coupon && 572 === cents_test( $o->total ), 'Coupon amount retained; shipping untouched' );
+$o = new TestExtendedOrder( array( 1 => 5.00 ), 2.00 );
+$o->lines[1] = new TestTaxLine( 5, 4, .50, .40 ); $o->taxrows[2] = new TestTaxRow( .40 );
+$o->tax = .40; $o->total = 6.40; $o->discount = 1; $o->discount_tax = .10; $o->coupon = true;
+check( 'applied' === extended_test( $o, 640, 609, 31 ), 'Coupon plus simple tax and shipping' );
+check( 372 === cents_test( $o->lines[1]->total ) && 37 === cents_test( $o->tax ) && 128 === cents_test( $o->discount ) && 13 === cents_test( $o->discount_tax ) && 609 === cents_test( $o->total ), 'Tax-inclusive discount allocated exactly' );
+$o = new TestExtendedOrder( array( 1 => 3.00 ) );
+$o->lines[1] = new TestTaxLine( 3, 3, .30, .30 ); $o->taxrows[2] = new TestTaxRow( .30 ); $o->tax = .30; $o->total = 3.30;
+$o->taxrows[2]->compound = true;
+check( 'unsupported' === extended_test( $o, 330, 307, 23 ) && 330 === cents_test( $o->total ) && ! $o->get_meta( '_satdpaga_pix_accounting_plan' ), 'Compound taxes untouched' );
+$o->taxrows[2]->compound = false;
+// 3.02 cannot be expressed by a cent-exact net and 10% tax (2.74+0.27=3.01; 2.75+0.28=3.03).
+check( 'unsupported' === extended_test( $o, 330, 302, 28 ) && 330 === cents_test( $o->total ), 'Non-representable tax rounding uses fallback' );
