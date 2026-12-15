@@ -4,7 +4,7 @@ Tags: payments, infinitepay, pix, credit card, woocommerce
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.8
+Stable tag: 1.4.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -72,6 +72,9 @@ Through WordPress.org. This edition has no external updater.
 6. Payment confirmation and return to the store.
 
 == Changelog ==
+
+= 1.4.9 =
+* Laboratory: allow the merchant to explicitly record a full external refund through WooCommerce after a recent negative payment check and a fresh check on confirmation. Only previously paid orders with matching captured and order totals and no existing refunds are eligible. A negative check alone is not proof of refund. No provider refund request or stock restocking is performed. WooCommerce refund status and notifications may be triggered. Partial refunds and accounting mismatches require manual handling.
 
 = 1.4.8 =
 * Laboratory: add a read-only payment status diagnostic in the WooCommerce order actions menu and restricted debug logs for authenticated webhooks. The diagnostic writes a private order note, without issuing refunds or changing accounting or payment status. The API response alone does not establish that a refund occurred.
