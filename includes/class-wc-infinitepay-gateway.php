@@ -482,6 +482,10 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 		$slug = $this->field( $payload, 'invoice_slug' ) ?: $this->field( $payload, 'slug' );
 		if ( ! $tx || ! $slug ) wp_send_json( array( 'success' => false ), 400 );
 		$ok = $this->confirm_payment( $order, $tx, $slug );
+		if ( ! $ok && ! $order->is_paid() && ! $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
+			$expected_slug = (string) $this->order_meta( $order, '_satdpaga_expected_slug' );
+			if ( ! $expected_slug || hash_equals( $expected_slug, $slug ) ) $this->schedule_retry( $order->get_id(), $tx, $slug, 0 );
+		}
 		wp_send_json( array( 'success' => $ok ), $ok ? 200 : 503 );
 	}
 
@@ -510,6 +514,20 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 
 	private function cents( $value ) {
 		return ( is_int( $value ) || ( is_string( $value ) && ctype_digit( $value ) && strlen( $value ) < 15 ) ) && $value >= 0 ? (int) $value : -1;
+	}
+
+	/**
+	 * Accept the exact configured discount rounded half up or truncated to cents.
+	 * Truncation only reduces the discount; never permit an extra cent of underpayment.
+	 * The caller separately checks the authenticated API response and original link amount.
+	 */
+	private function verified_pix_discount( $expected, $paid, $bps ) {
+		if ( $expected <= 0 || $paid < 100 || $paid >= $expected || $bps <= 0 || $bps >= 10000 ) return 0;
+		$actual = $expected - $paid;
+		$raw = $expected * ( $bps / 10000 );
+		$rounded = (int) round( $raw, 0, PHP_ROUND_HALF_UP );
+		$truncated = (int) floor( $raw + 0.000000001 );
+		return in_array( $actual, array( $rounded, $truncated ), true ) ? $actual : 0;
 	}
 
 	protected function confirm_payment( $order, $tx, $slug ) {
@@ -551,13 +569,13 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 			$discount_base = (int) $this->order_meta( $order, '_satdpaga_pix_discount_base' );
 			$authorized_discount = 0;
 			if ( 'pix' === $method && $discount_base === $expected && $discount_bps > 0 && $discount_bps < 10000 ) {
-				$candidate = (int) round( $expected * $discount_bps / 10000 );
-				if ( $expected - $candidate >= 100 && $paid === $expected - $candidate ) $authorized_discount = $candidate;
+				$authorized_discount = $this->verified_pix_discount( $expected, $paid, $discount_bps );
 			}
-			// Only the exact authorized Pix discount can reduce the required amount.
+			// Only the authorized Pix discount, rounded or truncated to cents, can reduce the required amount.
 			// Keep the original order total and amount binding; unexpected API semantics require manual review.
 			if ( $expected <= 0 || $amount !== $expected || $amount !== (int) $this->order_meta( $order, '_satdpaga_link_total' ) || $paid < $amount - $authorized_discount || $order->is_paid() || $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
-				$alert = hash( 'sha256', $expected . ':' . $amount );
+				$this->log( sprintf( 'Conferencia de pagamento: pedido %d; total esperado=%d; amount=%d; paid_amount=%d; Pix autorizado=%d bps; base=%d; desconto reconhecido=%d; meio=%s.', $id, $expected, $amount, $paid, $discount_bps, $discount_base, $authorized_discount, 'pix' === $method ? 'pix' : 'outro' ) );
+				$alert = hash( 'sha256', $expected . ':' . $amount . ':' . $paid );
 				if ( $alert !== $this->order_meta( $order, '_satdpaga_review' ) ) {
 					$order->add_order_note( 'InfinitePay: pagamento localizado, mas o pedido requer conferência manual (valor divergente, pedido encerrado ou pagamento adicional). Não houve baixa automática.' );
 					$order->update_meta_data( '_satdpaga_review', $alert );
