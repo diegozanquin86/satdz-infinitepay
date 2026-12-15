@@ -1001,9 +1001,73 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 		$api = new SATDPAGA_InfinitePay_API( $handle, $this->api_key, array( $this, 'log' ) );
 		$result = $api->payment_check( (string) $this->order_meta( $order, '_satdpaga_order_nsu' ), $tx, $slug );
 		$summary = is_wp_error( $result ) ? 'api_error' : $this->refund_diagnostic_fields( $result );
+		// A negative payment check is only a prerequisite for manual reconciliation.
+		$order->delete_meta_data( '_satdpaga_refdiag_candidate' );
+		if ( $this->refund_candidate_amount( $order ) > 0 && $this->negative_payment_check( $result ) ) {
+			$order->update_meta_data( '_satdpaga_refdiag_candidate', time() );
+		}
+		$order->save_meta_data();
 		$this->log( sprintf( 'Diagnostico de estorno: pedido %d; %s', $id, $summary ) );
 		/* translators: %s: restricted technical diagnostic fields from payment_check. */
 		$order->add_order_note( sprintf( __( 'InfinitePay: diagnóstico da consulta de pagamento: %s. Esta resposta não comprova estorno. Confira na Conta Web; nenhum valor ou status foi alterado.', 'satdz-payment-gateway' ), $summary ) );
+	}
+
+	/** Strictly require an explicit negative check, not an error or a missing field. */
+	private function negative_payment_check( $result ) {
+		return is_array( $result ) && true === ( $result['success'] ?? null ) && false === ( $result['paid'] ?? null );
+	}
+
+	/** Only reconcile whole, previously paid orders whose accounting matches the captured amount. */
+	private function refund_candidate_amount( $order ) {
+		if ( ! $this->valid_order( $order ) || ! $order->is_paid() || ! $order->get_date_paid() || ! $order->get_transaction_id() || ! $this->order_meta( $order, '_satdpaga_slug' ) || $order->get_refunds() || (float) $order->get_total_refunded() !== 0.0 ) return 0;
+		$paid = $this->cents( $this->order_meta( $order, '_satdpaga_paid_amount' ) );
+		$total = (int) round( (float) $order->get_total() * 100 );
+		return $paid > 0 && $paid === $total ? $paid : 0;
+	}
+
+	public function can_record_external_refund( $order ) {
+		if ( ! current_user_can( 'manage_woocommerce' ) || ! current_user_can( 'edit_shop_orders' ) || ! $this->refund_candidate_amount( $order ) ) return false;
+		$checked = (int) $order->get_meta( '_satdpaga_refdiag_candidate' );
+		return $checked > 0 && $checked <= time() && time() - $checked <= 900;
+	}
+
+	/** Explicit merchant confirmation via WooCommerce's native nonce-protected order action. */
+	public function record_external_refund( $order ) {
+		if ( ! $this->can_record_external_refund( $order ) ) return;
+		$id = $order->get_id();
+		if ( ! $this->lock( $id ) ) return;
+		try {
+			$order = wc_get_order( $id );
+			if ( ! $this->can_record_external_refund( $order ) ) return;
+			$tx = (string) $order->get_transaction_id();
+			$slug = (string) $this->order_meta( $order, '_satdpaga_slug' );
+			$handle = (string) $this->order_meta( $order, '_satdpaga_handle' ) ?: $this->handle;
+			$api = new SATDPAGA_InfinitePay_API( $handle, $this->api_key, array( $this, 'log' ) );
+			$result = $api->payment_check( (string) $this->order_meta( $order, '_satdpaga_order_nsu' ), $tx, $slug );
+			$order = wc_get_order( $id );
+			if ( ! $this->can_record_external_refund( $order ) || ! hash_equals( $tx, (string) $order->get_transaction_id() ) || ! hash_equals( $slug, (string) $this->order_meta( $order, '_satdpaga_slug' ) ) || ! $this->negative_payment_check( $result ) ) {
+				$order->add_order_note( __( 'InfinitePay: registro de estorno externo bloqueado. Consulta ou dados do pedido não permitem conciliação segura.', 'satdz-payment-gateway' ) );
+				return;
+			}
+			$amount = $this->refund_candidate_amount( $order );
+			// Consume confirmation before creating the record. A failure requires a fresh check.
+			$order->delete_meta_data( '_satdpaga_refdiag_candidate' );
+			$order->save_meta_data();
+			$refund = wc_create_refund( array(
+				'order_id'       => $id,
+				'amount'         => wc_format_decimal( $amount / 100, 2 ),
+				'reason'         => __( 'Estorno integral externo InfinitePay confirmado manualmente pelo lojista.', 'satdz-payment-gateway' ),
+				'refund_payment' => false,
+				'restock_items'  => false,
+			) );
+			if ( is_wp_error( $refund ) ) {
+				$order->add_order_note( __( 'InfinitePay: não foi possível concluir o registro local. Confira os reembolsos existentes antes de tentar novamente.', 'satdz-payment-gateway' ) );
+				return;
+			}
+			$order->add_order_note( __( 'InfinitePay: estorno integral externo registrado por confirmação do lojista. Nenhuma devolução foi solicitada à InfinitePay por esta ação; estoque não reposto.', 'satdz-payment-gateway' ) );
+		} finally {
+			$this->unlock( $id );
+		}
 	}
 
 	public function display_refund_assistance( $order_id ) {
@@ -1022,6 +1086,9 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 				<p><strong><?php esc_html_e( 'Aviso de estorno recebido — confira na InfinitePay.', 'satdz-payment-gateway' ); ?></strong></p>
 			<?php endif; ?>
 			<p><a class="button" href="<?php echo esc_url( 'https://app.infinitepay.io/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Abrir InfinitePay para estornar', 'satdz-payment-gateway' ); ?></a></p>
+			<?php if ( $this->can_record_external_refund( $order ) ) : ?>
+				<p><strong><?php esc_html_e( 'Consulta retornou paid=false. Isso não comprova estorno. Somente após conferir a devolução integral na InfinitePay, selecione “Confirmo estorno integral externo — registrar no WooCommerce” nas Ações do pedido (válido por 15 minutos). Esta ação registra o reembolso local, pode enviar notificações e não repõe estoque.', 'satdz-payment-gateway' ); ?></strong></p>
+			<?php endif; ?>
 			<p><small><?php esc_html_e( 'Para investigar um estorno já feito, use Consultar InfinitePay (diagnóstico) no menu Ações do pedido. A consulta não devolve dinheiro.', 'satdz-payment-gateway' ); ?></small></p>
 			<p><small><?php esc_html_e( 'A devolução deve ser feita na InfinitePay. O reembolso manual do WooCommerce não devolve dinheiro. Confira o extrato e registre apenas uma vez, sem repetir um estorno já realizado.', 'satdz-payment-gateway' ); ?></small></p>
 		</td></tr>
