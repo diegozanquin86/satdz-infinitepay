@@ -15,6 +15,7 @@ Uma integração independente e não oficial com a InfinitePay para lojas brasil
 * Desconto opcional no Pix somente sobre as mercadorias, sem incluir frete ou taxas adicionais.
 * Configurações opcionais de endereço de entrega e preenchimento prévio do checkout.
 * Guias de configuração da InfiniteTag e da chave de API.
+* Exibição do valor efetivamente pago e do desconto Pix nos detalhes do pedido. Nos novos pedidos compatíveis, o total do WooCommerce é conciliado com o pagamento confirmado.
 
 É necessário ter uma conta InfinitePay. Aplicam-se as tarifas e os termos do provedor. Os requisitos de endereço de cobrança do cartão são controlados pela InfinitePay. O plugin não coleta dados de cartão.
 
@@ -45,9 +46,17 @@ Não ative esta edição junto com a edição do GitHub. A versão 1.4.1 utiliza
 
 Não. A opção de endereço de entrega não controla os campos obrigatórios de cobrança do cartão.
 
+**Como o desconto Pix é registrado?**
+
+Nos novos pedidos sem impostos, cupons ou descontos anteriores, o desconto Pix confirmado é distribuído entre os valores dos produtos antes de marcar o pedido como pago. O frete e as taxas adicionais são preservados. Pedidos com impostos, descontos anteriores ou outras condições contábeis não suportadas mantêm os totais originais, com o valor confirmado exibido separadamente. Pedidos antigos já pagos não são recalculados. Confira a conciliação antes de usar em produção.
+
+**Posso reembolsar pagamentos diretamente pelo WooCommerce?**
+
+O plugin não oferece reembolso automático pela InfinitePay. Devolva os valores pela InfinitePay e registre o reembolso correspondente no WooCommerce apenas uma vez. O registro manual no WooCommerce não devolve o dinheiro ao cliente. Confira a transação no provedor antes de registrar ou repetir um reembolso.
+
 **Como são distribuídas as atualizações?**
 
-Pelo WordPress.org após a aprovação. Esta edição não possui atualizador externo.
+Pelo WordPress.org. Esta edição não possui atualizador externo.
 
 ## Capturas de tela
 
@@ -59,6 +68,10 @@ Pelo WordPress.org após a aprovação. Esta edição não possui atualizador ex
 6. Confirmação do pagamento e retorno à loja.
 
 ## Histórico de alterações
+
+### 1.4.5
+
+* Concilia o desconto Pix confirmado nos valores dos produtos antes da confirmação do pagamento, para novos pedidos sem impostos ou descontos anteriores. Frete e taxas adicionais não recebem desconto. Pedidos antigos e casos não suportados mantêm os totais contábeis originais e exibem o valor confirmado separadamente.
 
 ### 1.4.4
 
