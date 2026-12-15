@@ -480,6 +480,27 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 		}
 		$tx = $this->field( $payload, 'transaction_nsu' );
 		$slug = $this->field( $payload, 'invoice_slug' ) ?: $this->field( $payload, 'slug' );
+		$event = $this->field( $payload, 'event' );
+		if ( 'refunded' === $event ) {
+			// The provider does not document a signed refund payload or a refund verification endpoint.
+			// Never change accounting or issue a refund based on this notification.
+			if ( ! $tx || ! $slug || ! hash_equals( (string) $order->get_transaction_id(), $tx ) || ! hash_equals( (string) $this->order_meta( $order, '_satdpaga_slug' ), $slug ) ) {
+				wp_send_json( array( 'success' => false ), 400 );
+			}
+			if ( ! $this->lock( $order->get_id() ) ) wp_send_json( array( 'success' => false ), 503 );
+			try {
+				$order = wc_get_order( $order->get_id() );
+				if ( ! $order->get_meta( '_satdpaga_refund_notice' ) ) {
+					$order->update_meta_data( '_satdpaga_refund_notice', time() );
+					$order->save_meta_data();
+					$order->add_order_note( __( 'InfinitePay: aviso de estorno recebido. Confira a devolução na Conta Web antes de registrar um reembolso. Nenhum valor ou status foi alterado automaticamente.', 'satdz-payment-gateway' ) );
+				}
+			} finally {
+				$this->unlock( $order->get_id() );
+			}
+			wp_send_json( array( 'success' => true ), 200 );
+		}
+		if ( '' !== $event && 'paid' !== $event ) wp_send_json( array( 'success' => true ), 200 );
 		if ( ! $tx || ! $slug ) wp_send_json( array( 'success' => false ), 400 );
 		$ok = $this->confirm_payment( $order, $tx, $slug );
 		if ( ! $ok && ! $order->is_paid() && ! $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
@@ -795,6 +816,31 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 	 * Show the captured amount in the native admin totals area. The core Paid
 	 * row uses the stored order total and is not a gateway receipt.
 	 */
+	/**
+	 * Refund assistance only: external link and read-only reconciliation information.
+	 * WooCommerce remains responsible for recording manual refunds.
+	 */
+	public function display_refund_assistance( $order_id ) {
+		$order = wc_get_order( $order_id );
+		if ( ! $this->valid_order( $order ) || ! $order->get_transaction_id() || ! current_user_can( 'edit_shop_orders' ) ) return;
+		$paid = $this->cents( $this->order_meta( $order, '_satdpaga_paid_amount' ) );
+		if ( $paid <= 0 ) return;
+		$currency = array( 'currency' => $order->get_currency() );
+		?>
+		<tr><td colspan="3">
+			<p><strong><?php esc_html_e( 'Reembolso InfinitePay', 'satdz-payment-gateway' ); ?></strong></p>
+			<p><?php esc_html_e( 'Valor pago na InfinitePay:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( wc_price( $paid / 100, $currency ) ); ?></p>
+			<p><?php esc_html_e( 'Reembolso registrado no WooCommerce:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( wc_price( $order->get_total_refunded(), $currency ) ); ?></p>
+			<p><?php esc_html_e( 'Transação:', 'satdz-payment-gateway' ); ?> <code><?php echo esc_html( $order->get_transaction_id() ); ?></code></p>
+			<?php if ( $order->get_meta( '_satdpaga_refund_notice' ) ) : ?>
+				<p><strong><?php esc_html_e( 'Aviso de estorno recebido — confira na InfinitePay.', 'satdz-payment-gateway' ); ?></strong></p>
+			<?php endif; ?>
+			<p><a class="button" href="<?php echo esc_url( 'https://app.infinitepay.io/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Abrir InfinitePay para estornar', 'satdz-payment-gateway' ); ?></a></p>
+			<p><small><?php esc_html_e( 'A devolução deve ser feita na InfinitePay. O reembolso manual do WooCommerce não devolve dinheiro. Confira o extrato e registre apenas uma vez, sem repetir um estorno já realizado.', 'satdz-payment-gateway' ); ?></small></p>
+		</td></tr>
+		<?php
+	}
+
 	public function display_admin_pix_totals( $order_id ) {
 		$order = wc_get_order( $order_id );
 		$summary = $this->confirmed_pix_summary( $order );
