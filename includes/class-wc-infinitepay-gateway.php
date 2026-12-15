@@ -270,6 +270,8 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 		// Save the exact authorization before the request, not the current setting at confirmation.
 		$order->update_meta_data( '_satdpaga_pix_discount_bps', $discount_bps );
 		$order->update_meta_data( '_satdpaga_pix_discount_base', $total_cents );
+		$order->update_meta_data( '_satdpaga_accounting_v145', 'yes' );
+		$order->update_meta_data( '_satdpaga_accounting_v147', 'yes' );
 		$order->save();
 		$response = $api->create_link( array(
 			'order_nsu'    => $nsu,
@@ -479,8 +481,33 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 		}
 		$tx = $this->field( $payload, 'transaction_nsu' );
 		$slug = $this->field( $payload, 'invoice_slug' ) ?: $this->field( $payload, 'slug' );
+		$event = $this->field( $payload, 'event' );
+		if ( 'refunded' === $event ) {
+			// The provider does not document a signed refund payload or a refund verification endpoint.
+			// Never change accounting or issue a refund based on this notification.
+			if ( ! $tx || ! $slug || ! hash_equals( (string) $order->get_transaction_id(), $tx ) || ! hash_equals( (string) $this->order_meta( $order, '_satdpaga_slug' ), $slug ) ) {
+				wp_send_json( array( 'success' => false ), 400 );
+			}
+			if ( ! $this->lock( $order->get_id() ) ) wp_send_json( array( 'success' => false ), 503 );
+			try {
+				$order = wc_get_order( $order->get_id() );
+				if ( ! $order->get_meta( '_satdpaga_refund_notice' ) ) {
+					$order->update_meta_data( '_satdpaga_refund_notice', time() );
+					$order->save_meta_data();
+					$order->add_order_note( __( 'InfinitePay: aviso de estorno recebido. Confira a devolução na Conta Web antes de registrar um reembolso. Nenhum valor ou status foi alterado automaticamente.', 'satdz-payment-gateway' ) );
+				}
+			} finally {
+				$this->unlock( $order->get_id() );
+			}
+			wp_send_json( array( 'success' => true ), 200 );
+		}
+		if ( '' !== $event && 'paid' !== $event ) wp_send_json( array( 'success' => true ), 200 );
 		if ( ! $tx || ! $slug ) wp_send_json( array( 'success' => false ), 400 );
 		$ok = $this->confirm_payment( $order, $tx, $slug );
+		if ( ! $ok && ! $order->is_paid() && ! $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
+			$expected_slug = (string) $this->order_meta( $order, '_satdpaga_expected_slug' );
+			if ( ! $expected_slug || hash_equals( $expected_slug, $slug ) ) $this->schedule_retry( $order->get_id(), $tx, $slug, 0 );
+		}
 		wp_send_json( array( 'success' => $ok ), $ok ? 200 : 503 );
 	}
 
@@ -511,6 +538,20 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 		return ( is_int( $value ) || ( is_string( $value ) && ctype_digit( $value ) && strlen( $value ) < 15 ) ) && $value >= 0 ? (int) $value : -1;
 	}
 
+	/**
+	 * Accept the exact configured discount rounded half up or truncated to cents.
+	 * Truncation only reduces the discount; never permit an extra cent of underpayment.
+	 * The caller separately checks the authenticated API response and original link amount.
+	 */
+	private function verified_pix_discount( $expected, $paid, $bps ) {
+		if ( $expected <= 0 || $paid < 100 || $paid >= $expected || $bps <= 0 || $bps >= 10000 ) return 0;
+		$actual = $expected - $paid;
+		$raw = $expected * ( $bps / 10000 );
+		$rounded = (int) round( $raw, 0, PHP_ROUND_HALF_UP );
+		$truncated = (int) floor( $raw + 0.000000001 );
+		return in_array( $actual, array( $rounded, $truncated ), true ) ? $actual : 0;
+	}
+
 	protected function confirm_payment( $order, $tx, $slug ) {
 		if ( ! $this->valid_order( $order ) || ! $tx || ! $slug || ! $this->lock( $order->get_id() ) ) return false;
 		$id = $order->get_id();
@@ -535,6 +576,14 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 				return false;
 			}
 			$expected = (int) round( (float) $order->get_total() * 100 );
+			$journal = $order->get_meta( '_satdpaga_pix_accounting_plan' );
+			if ( $journal ) {
+				if ( ! is_array( $journal ) || ( $journal['tx'] ?? '' ) !== $tx || ! isset( $journal['original'], $journal['paid'] ) || ! in_array( $expected, array( $journal['original'], $journal['paid'] ), true ) ) {
+					$this->security_alert( $order, 'ajuste Pix pendente divergente' );
+					return false;
+				}
+				$expected = $journal['original'];
+			}
 			$amount = $this->cents( $result['amount'] ?? null );
 			$paid = $this->cents( $result['paid_amount'] ?? null );
 			$method = $this->field( $result, 'capture_method' );
@@ -542,13 +591,13 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 			$discount_base = (int) $this->order_meta( $order, '_satdpaga_pix_discount_base' );
 			$authorized_discount = 0;
 			if ( 'pix' === $method && $discount_base === $expected && $discount_bps > 0 && $discount_bps < 10000 ) {
-				$candidate = (int) round( $expected * $discount_bps / 10000 );
-				if ( $expected - $candidate >= 100 && $paid === $expected - $candidate ) $authorized_discount = $candidate;
+				$authorized_discount = $this->verified_pix_discount( $expected, $paid, $discount_bps );
 			}
-			// Only the exact authorized Pix discount can reduce the required amount.
+			// Only the authorized Pix discount, rounded or truncated to cents, can reduce the required amount.
 			// Keep the original order total and amount binding; unexpected API semantics require manual review.
 			if ( $expected <= 0 || $amount !== $expected || $amount !== (int) $this->order_meta( $order, '_satdpaga_link_total' ) || $paid < $amount - $authorized_discount || $order->is_paid() || $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
-				$alert = hash( 'sha256', $expected . ':' . $amount );
+				$this->log( sprintf( 'Conferencia de pagamento: pedido %d; total esperado=%d; amount=%d; paid_amount=%d; Pix autorizado=%d bps; base=%d; desconto reconhecido=%d; meio=%s.', $id, $expected, $amount, $paid, $discount_bps, $discount_base, $authorized_discount, 'pix' === $method ? 'pix' : 'outro' ) );
+				$alert = hash( 'sha256', $expected . ':' . $amount . ':' . $paid );
 				if ( $alert !== $this->order_meta( $order, '_satdpaga_review' ) ) {
 					$order->add_order_note( 'InfinitePay: pagamento localizado, mas o pedido requer conferência manual (valor divergente, pedido encerrado ou pagamento adicional). Não houve baixa automática.' );
 					$order->update_meta_data( '_satdpaga_review', $alert );
@@ -572,6 +621,21 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
             }
 			$method = $this->field( $result, 'capture_method' );
 			$installments = absint( $result['installments'] ?? 0 );
+			$accounted = false;
+			if ( $journal || ( $authorized_discount > 0 && 'yes' === $order->get_meta( '_satdpaga_accounting_v145' ) ) ) {
+				if ( $authorized_discount <= 0 ) {
+					$this->security_alert( $order, 'ajuste Pix sem desconto confirmado' );
+					return false;
+				}
+				$use_extended = is_array( $journal ) && 'v147' === ( $journal['format'] ?? '' );
+				if ( ! $journal && 'yes' === $order->get_meta( '_satdpaga_accounting_v147' ) && ( $order->get_items( 'tax' ) || $order->get_items( 'coupon' ) || (float) $order->get_discount_total() > 0 ) ) $use_extended = true;
+				$accounting = $use_extended ? $this->apply_pix_accounting_extended( $order, $tx, $expected, $paid, $authorized_discount ) : $this->apply_pix_accounting( $order, $tx, $expected, $paid, $authorized_discount );
+				if ( 'review' === $accounting ) {
+					$this->security_alert( $order, 'ajuste contabil Pix requer conferencia' );
+					return false;
+				}
+				$accounted = 'applied' === $accounting;
+			}
 			$order->update_meta_data( '_satdpaga_transaction_nsu', $tx );
 			$order->update_meta_data( '_satdpaga_slug', $slug );
 			$order->update_meta_data( '_satdpaga_capture_method', $method );
@@ -579,7 +643,11 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 			$order->update_meta_data( '_satdpaga_applied_discount_cents', $authorized_discount );
 			$order->update_meta_data( '_satdpaga_installments', $installments );
 			$order->save();
-			if ( $authorized_discount > 0 ) $order->add_order_note( sprintf( 'InfinitePay: desconto Pix autorizado de R$ %s. Total original preservado; conciliar com o valor efetivamente pago.', number_format( $authorized_discount / 100, 2, ',', '.' ) ) );
+			if ( $authorized_discount > 0 ) {
+				/* translators: %s: Pix discount in BRL. */
+				$note = $accounted ? __( 'InfinitePay: desconto Pix de R$ %s registrado nas mercadorias antes da baixa.', 'satdz-payment-gateway' ) : __( 'InfinitePay: desconto Pix autorizado de R$ %s. Total original preservado; conciliar com o valor efetivamente pago.', 'satdz-payment-gateway' );
+				$order->add_order_note( sprintf( $note, number_format( $authorized_discount / 100, 2, ',', '.' ) ) );
+			}
 			$order->payment_complete( $tx );
 			if ( ! $order->is_paid() ) return false;
 			$order->add_order_note( sprintf( 'InfinitePay: pagamento confirmado. Meio: %s. Valor da cobrança: R$ %s. Valor pago: R$ %s. Parcelas: %d.', 'pix' === $method ? 'Pix' : ( 'credit_card' === $method ? 'Cartão' : 'Não informado' ), number_format( $amount / 100, 2, ',', '.' ), number_format( $paid / 100, 2, ',', '.' ), $installments ) );
@@ -618,6 +686,209 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
     }
 
 	/**
+	 * Conservative accounting pilot: new tax-free orders without prior discounts.
+	 * Do not modify historical orders, taxes, coupons, shipping or fee items.
+	 * Persist the exact line plan before writes so an interrupted callback can
+	 * resume without applying the same discount twice.
+	 */
+	private function apply_pix_accounting( $order, $tx, $original, $paid, $discount ) {
+		$plan = $order->get_meta( '_satdpaga_pix_accounting_plan' );
+		$failure = $plan ? 'review' : 'unsupported';
+		if ( $discount <= 0 || $paid <= 0 || $original !== $paid + $discount || $original > 100000000 || PHP_INT_SIZE < 8 || 2 !== wc_get_price_decimals() || (float) $order->get_total_tax() !== 0.0 || (float) $order->get_discount_tax() !== 0.0 || (float) $order->get_total_refunded() !== 0.0 || $order->get_items( 'coupon' ) || $order->get_items( 'tax' ) ) {
+			return $failure;
+		}
+		$lines = $order->get_items( 'line_item' );
+		$extras = 0;
+		foreach ( $order->get_items( array( 'shipping', 'fee' ) ) as $item ) {
+			$value = $this->accounting_cents( $item->get_total( 'edit' ) );
+			if ( $value < 0 || (float) $item->get_total_tax( 'edit' ) !== 0.0 ) return $failure;
+			$extras += $value;
+		}
+		if ( ! $lines ) return $failure;
+		if ( ! $plan ) {
+			$subtotal = 0;
+			$items = array();
+			foreach ( $lines as $id => $item ) {
+				$before = $this->accounting_cents( $item->get_total( 'edit' ) );
+				if ( $before < 0 || $before !== $this->accounting_cents( $item->get_subtotal( 'edit' ) ) || (float) $item->get_subtotal_tax( 'edit' ) !== 0.0 || (float) $item->get_total_tax( 'edit' ) !== 0.0 ) return 'unsupported';
+				$items[ $id ] = array( 'before' => $before, 'after' => $before );
+				$subtotal += $before;
+			}
+			if ( $subtotal < $discount || $subtotal + $extras !== $original || $this->accounting_cents( $order->get_total( 'edit' ) ) !== $original || 0 !== $this->accounting_cents( $order->get_discount_total( 'edit' ) ) ) return 'unsupported';
+			// Allocate in integer cents; cumulative rounding keeps the exact total.
+			$cumulative = 0;
+			$allocated = 0;
+			foreach ( $items as $id => $item ) {
+				$cumulative += $item['before'];
+				$next = intdiv( $cumulative * $discount + intdiv( $subtotal, 2 ), $subtotal );
+				$items[ $id ]['after'] = $item['before'] - ( $next - $allocated );
+				$allocated = $next;
+			}
+			$plan = array( 'tx' => $tx, 'original' => $original, 'paid' => $paid, 'discount' => $discount, 'extras' => $extras, 'items' => $items );
+			$order->update_meta_data( '_satdpaga_pix_accounting_plan', $plan );
+			$order->save_meta_data();
+		}
+		if ( ! is_array( $plan ) || ( $plan['tx'] ?? null ) !== $tx || ( $plan['original'] ?? null ) !== $original || ( $plan['paid'] ?? null ) !== $paid || ( $plan['discount'] ?? null ) !== $discount || ( $plan['extras'] ?? null ) !== $extras || ! is_array( $plan['items'] ?? null ) || count( $plan['items'] ) !== count( $lines ) || ! in_array( $this->accounting_cents( $order->get_total( 'edit' ) ), array( $original, $paid ), true ) || ! in_array( $this->accounting_cents( $order->get_discount_total( 'edit' ) ), array( 0, $discount ), true ) ) return 'review';
+		$sum_before = $sum_after = 0;
+		foreach ( $lines as $id => $item ) {
+			$entry = $plan['items'][ $id ] ?? null;
+			if ( ! is_array( $entry ) || ! is_int( $entry['before'] ?? null ) || ! is_int( $entry['after'] ?? null ) || $entry['after'] < 0 || $entry['before'] < $entry['after'] || $this->accounting_cents( $item->get_subtotal( 'edit' ) ) !== $entry['before'] || ! in_array( $this->accounting_cents( $item->get_total( 'edit' ) ), array( $entry['before'], $entry['after'] ), true ) || (float) $item->get_total_tax( 'edit' ) !== 0.0 || (float) $item->get_subtotal_tax( 'edit' ) !== 0.0 ) return 'review';
+			$sum_before += $entry['before'];
+			$sum_after += $entry['after'];
+		}
+		if ( $sum_before + $extras !== $original || $sum_after + $extras !== $paid ) return 'review';
+		// CRUD works for both legacy order storage and HPOS. Keep subtotals,
+		// item quantities, shipping and existing tax records unchanged.
+		foreach ( $lines as $id => $item ) {
+			$item->set_total( $plan['items'][ $id ]['after'] / 100 );
+			$item->save();
+		}
+		$order->set_discount_total( $discount / 100 );
+		$order->set_total( $paid / 100 );
+		$order->save();
+		$check = wc_get_order( $order->get_id() );
+		if ( ! $check || $this->accounting_cents( $check->get_total( 'edit' ) ) !== $paid || $this->accounting_cents( $check->get_discount_total( 'edit' ) ) !== $discount ) return 'review';
+		foreach ( $check->get_items( 'line_item' ) as $id => $item ) {
+			if ( ! isset( $plan['items'][ $id ] ) || $this->accounting_cents( $item->get_total( 'edit' ) ) !== $plan['items'][ $id ]['after'] ) return 'review';
+		}
+		return 'applied';
+	}
+
+	/**
+	 * Experimental extension for existing coupons and a single simple tax rate.
+	 * Preserve the original coupon records, shipping and fees. Do not look up
+	 * today's tax rates: use the historical order tax row and require exact
+	 * cent arithmetic. Complex or non-representable cases use visual fallback.
+	 */
+	private function apply_pix_accounting_extended( $order, $tx, $original, $paid, $discount ) {
+		$plan = $order->get_meta( '_satdpaga_pix_accounting_plan' );
+		$failure = $plan ? 'review' : 'unsupported';
+		if ( PHP_INT_SIZE < 8 || 2 !== wc_get_price_decimals() || $original > 100000000 || $paid < 100 || $discount <= 0 || $original !== $paid + $discount || (float) $order->get_total_refunded() !== 0.0 ) return $failure;
+		$lines = $order->get_items( 'line_item' );
+		$tax_rows = $order->get_items( 'tax' );
+		// First pilot: one taxed product line and one non-compound historical rate.
+		// No shipping/fee taxes or negative fees. Tax-free coupon orders may have multiple lines.
+		if ( ! $lines || count( $tax_rows ) > 1 || ( $tax_rows && count( $lines ) !== 1 ) ) return $failure;
+		$rate_id = 0;
+		$rate = 0;
+		$tax_id = 0;
+		$tax_row = null;
+		foreach ( $tax_rows as $tax_id => $tax_row ) {
+			if ( $tax_row->get_compound() || ! is_callable( array( $tax_row, 'get_rate_percent' ) ) || (float) $tax_row->get_shipping_tax_total() !== 0.0 ) return $failure;
+			$rate_id = (int) $tax_row->get_rate_id();
+			$rate = (int) round( (float) $tax_row->get_rate_percent() * 10000 );
+			if ( $rate_id <= 0 || $rate <= 0 || $rate > 1000000 ) return $failure;
+		}
+		$extras = 0;
+		foreach ( $order->get_items( array( 'shipping', 'fee' ) ) as $item ) {
+			$value = $this->accounting_cents( $item->get_total( 'edit' ) );
+			if ( $value < 0 || (float) $item->get_total_tax( 'edit' ) !== 0.0 ) return $failure;
+			$extras += $value;
+		}
+		if ( (float) $order->get_shipping_tax() !== 0.0 ) return $failure;
+		$items = array();
+		foreach ( $lines as $id => $item ) {
+			$net = $this->accounting_cents( $item->get_total( 'edit' ) );
+			$tax = $this->accounting_cents( $item->get_total_tax( 'edit' ) );
+			$sub = $this->accounting_cents( $item->get_subtotal( 'edit' ) );
+			$subtax = $this->accounting_cents( $item->get_subtotal_tax( 'edit' ) );
+			if ( min( $net, $tax, $sub, $subtax ) < 0 || $net > $sub || $tax > $subtax ) return $failure;
+			if ( $rate_id ) {
+				$taxes = $item->get_taxes( 'edit' );
+				foreach ( array( 'total' => $tax, 'subtotal' => $subtax ) as $key => $value ) {
+					if ( ! isset( $taxes[ $key ][ $rate_id ] ) || count( $taxes[ $key ] ) !== 1 || $this->accounting_cents( $taxes[ $key ][ $rate_id ] ) !== $value ) return $failure;
+				}
+				if ( $tax !== $this->pix_tax_cents( $net, $rate ) || $subtax !== $this->pix_tax_cents( $sub, $rate ) ) return $failure;
+			} elseif ( $tax || $subtax ) return $failure;
+			$items[ $id ] = array( 'net' => $net, 'tax' => $tax, 'sub' => $sub, 'subtax' => $subtax );
+		}
+		if ( ! $plan ) {
+			$gross = $net_sum = $tax_sum = $sub_sum = $subtax_sum = 0;
+			foreach ( $items as $entry ) {
+				$net_sum += $entry['net']; $tax_sum += $entry['tax'];
+				$sub_sum += $entry['sub']; $subtax_sum += $entry['subtax'];
+			}
+			$gross = $net_sum + $tax_sum;
+			if ( $gross < $discount || $gross + $extras !== $original || $this->accounting_cents( $order->get_total( 'edit' ) ) !== $original || $this->accounting_cents( $order->get_discount_total( 'edit' ) ) !== $sub_sum - $net_sum || $this->accounting_cents( $order->get_discount_tax( 'edit' ) ) !== $subtax_sum - $tax_sum || $this->accounting_cents( $order->get_total_tax( 'edit' ) ) !== $tax_sum || $this->accounting_cents( $order->get_cart_tax( 'edit' ) ) !== $tax_sum || ( $tax_row && $this->accounting_cents( $tax_row->get_tax_total( 'edit' ) ) !== $tax_sum ) ) return 'unsupported';
+			$cumulative = $allocated = $new_net = $new_tax = 0;
+			foreach ( $items as $id => $entry ) {
+				$cumulative += $entry['net'] + $entry['tax'];
+				$next = intdiv( $cumulative * $discount + intdiv( $gross, 2 ), $gross );
+				$target = $entry['net'] + $entry['tax'] - ( $next - $allocated );
+				$allocated = $next;
+				// Find a net cent value whose tax-inclusive amount equals the captured total.
+				$guess = intdiv( $target * 1000000, 1000000 + $rate );
+				$found = false;
+				for ( $n = max( 0, $guess - 1 ); $n <= min( $entry['net'], $guess + 2 ); $n++ ) {
+					$t = $this->pix_tax_cents( $n, $rate );
+					if ( $n + $t === $target && $t <= $entry['tax'] ) { $found = true; break; }
+				}
+				if ( ! $found ) return 'unsupported';
+				$items[ $id ]['after_net'] = $n;
+				$items[ $id ]['after_tax'] = $t;
+				$new_net += $n; $new_tax += $t;
+			}
+			$plan = array(
+				'format' => 'v147', 'tx' => $tx, 'original' => $original, 'paid' => $paid, 'discount' => $discount,
+				'extras' => $extras, 'rate_id' => $rate_id, 'rate' => $rate, 'tax_id' => $tax_id, 'items' => $items,
+				'before_net_discount' => $sub_sum - $net_sum, 'before_tax_discount' => $subtax_sum - $tax_sum,
+				'after_net_discount' => $sub_sum - $new_net, 'after_tax_discount' => $subtax_sum - $new_tax,
+				'before_tax' => $tax_sum, 'after_tax' => $new_tax,
+			);
+			$order->update_meta_data( '_satdpaga_pix_accounting_plan', $plan );
+			$order->save_meta_data();
+		}
+		if ( ! is_array( $plan ) || 'v147' !== ( $plan['format'] ?? '' ) || ( $plan['tx'] ?? '' ) !== $tx || ( $plan['original'] ?? null ) !== $original || ( $plan['paid'] ?? null ) !== $paid || ( $plan['discount'] ?? null ) !== $discount || ( $plan['extras'] ?? null ) !== $extras || ( $plan['rate'] ?? null ) !== $rate || ( $plan['rate_id'] ?? null ) !== $rate_id || ( $plan['tax_id'] ?? null ) !== $tax_id || ! is_array( $plan['items'] ?? null ) || count( $plan['items'] ) !== count( $items ) ) return 'review';
+		$before = $after = $sub_sum = $subtax_sum = $bn = $bt = $an = $at = 0;
+		foreach ( $items as $id => $now ) {
+			$entry = $plan['items'][ $id ] ?? null;
+			if ( ! is_array( $entry ) ) return 'review';
+			foreach ( array( 'net', 'tax', 'sub', 'subtax', 'after_net', 'after_tax' ) as $key ) if ( ! is_int( $entry[ $key ] ?? null ) || $entry[ $key ] < 0 ) return 'review';
+			if ( $entry['sub'] !== $now['sub'] || $entry['subtax'] !== $now['subtax'] || $entry['after_net'] > $entry['net'] || $entry['after_tax'] > $entry['tax'] || $entry['net'] > $entry['sub'] || $entry['tax'] > $entry['subtax'] || ! in_array( $now['net'], array( $entry['net'], $entry['after_net'] ), true ) || ! in_array( $now['tax'], array( $entry['tax'], $entry['after_tax'] ), true ) || $entry['tax'] !== $this->pix_tax_cents( $entry['net'], $rate ) || $entry['after_tax'] !== $this->pix_tax_cents( $entry['after_net'], $rate ) ) return 'review';
+			$bn += $entry['net']; $bt += $entry['tax']; $an += $entry['after_net']; $at += $entry['after_tax'];
+			$sub_sum += $entry['sub']; $subtax_sum += $entry['subtax'];
+		}
+		if ( $bn + $bt + $extras !== $original || $an + $at + $extras !== $paid || $plan['before_tax'] !== $bt || $plan['after_tax'] !== $at || $plan['before_net_discount'] !== $sub_sum - $bn || $plan['after_net_discount'] !== $sub_sum - $an || $plan['before_tax_discount'] !== $subtax_sum - $bt || $plan['after_tax_discount'] !== $subtax_sum - $at ) return 'review';
+		foreach ( array( 'total' => array( $original, $paid ), 'discount_total' => array( $plan['before_net_discount'], $plan['after_net_discount'] ), 'discount_tax' => array( $plan['before_tax_discount'], $plan['after_tax_discount'] ), 'cart_tax' => array( $bt, $at ), 'total_tax' => array( $bt, $at ) ) as $key => $allowed ) {
+			$getter = 'get_' . $key;
+			if ( ! in_array( $this->accounting_cents( $order->$getter( 'edit' ) ), $allowed, true ) ) return 'review';
+		}
+		if ( $tax_row && ! in_array( $this->accounting_cents( $tax_row->get_tax_total( 'edit' ) ), array( $bt, $at ), true ) ) return 'review';
+		// Resume from a persisted plan, never derive a second discount from reduced totals.
+		foreach ( $lines as $id => $item ) {
+			$entry = $plan['items'][ $id ];
+			$item->set_total( $entry['after_net'] / 100 );
+			if ( $rate_id ) {
+				$taxes = $item->get_taxes( 'edit' );
+				$taxes['total'][ $rate_id ] = $entry['after_tax'] / 100;
+				$item->set_taxes( $taxes );
+			}
+			$item->save();
+		}
+		if ( $tax_row ) { $tax_row->set_tax_total( $at / 100 ); $tax_row->save(); }
+		$order->set_cart_tax( $at / 100 );
+		$order->set_discount_total( $plan['after_net_discount'] / 100 );
+		$order->set_discount_tax( $plan['after_tax_discount'] / 100 );
+		$order->set_total( $paid / 100 );
+		$order->save();
+		$check = wc_get_order( $order->get_id() );
+		if ( ! $check || $this->accounting_cents( $check->get_total( 'edit' ) ) !== $paid || $this->accounting_cents( $check->get_total_tax( 'edit' ) ) !== $at || $this->accounting_cents( $check->get_discount_total( 'edit' ) ) !== $plan['after_net_discount'] || $this->accounting_cents( $check->get_discount_tax( 'edit' ) ) !== $plan['after_tax_discount'] ) return 'review';
+		foreach ( $check->get_items( 'line_item' ) as $id => $item ) if ( ! isset( $plan['items'][ $id ] ) || $this->accounting_cents( $item->get_total( 'edit' ) ) !== $plan['items'][ $id ]['after_net'] || $this->accounting_cents( $item->get_total_tax( 'edit' ) ) !== $plan['items'][ $id ]['after_tax'] ) return 'review';
+		foreach ( $check->get_items( 'tax' ) as $row ) if ( $this->accounting_cents( $row->get_tax_total( 'edit' ) ) !== $at ) return 'review';
+		return 'applied';
+	}
+
+	private function pix_tax_cents( $net, $rate ) {
+		return intdiv( $net * $rate + 500000, 1000000 );
+	}
+
+	private function accounting_cents( $value ) {
+		if ( ! is_numeric( $value ) || (float) $value < 0 || (float) $value > 1000000 ) return -1;
+		$cents = (float) $value * 100;
+		return abs( $cents - round( $cents ) ) < 0.00001 ? (int) round( $cents ) : -1;
+	}
+
+	/**
 	 * Read the verified Pix discount for display only. Do not recalculate the
 	 * order or change its accounting, taxes or refundable balance.
 	 */
@@ -642,6 +913,15 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 	 * details and emails. Keep the stored original order total explicit.
 	 */
 	public function display_pix_order_totals( $rows, $order ) {
+		$plan = $order->get_meta( '_satdpaga_pix_accounting_plan' );
+		if ( $order->is_paid() && is_array( $plan ) && ( $plan['paid'] ?? null ) === $this->accounting_cents( $order->get_total( 'edit' ) ) && isset( $rows['discount'] ) && $this->accounting_cents( $order->get_discount_total( 'edit' ) ) === ( $plan['discount'] ?? null ) ) {
+			$rows['discount']['label'] = __( 'Desconto Pix:', 'satdz-payment-gateway' );
+			return $rows;
+		}
+		if ( $order->is_paid() && is_array( $plan ) && 'v147' === ( $plan['format'] ?? '' ) && ( $plan['paid'] ?? null ) === $this->accounting_cents( $order->get_total( 'edit' ) ) && isset( $rows['discount'] ) && $this->accounting_cents( $order->get_discount_total( 'edit' ) ) === ( $plan['after_net_discount'] ?? null ) ) {
+			$rows['discount']['label'] = ( $plan['before_net_discount'] + $plan['before_tax_discount'] > 0 ) ? __( 'Descontos (cupom e Pix):', 'satdz-payment-gateway' ) : __( 'Desconto Pix:', 'satdz-payment-gateway' );
+			return $rows;
+		}
 		$summary = $this->confirmed_pix_summary( $order );
 		if ( ! $summary || ! isset( $rows['order_total'] ) ) {
 			return $rows;
@@ -671,6 +951,31 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 	 * Show the captured amount in the native admin totals area. The core Paid
 	 * row uses the stored order total and is not a gateway receipt.
 	 */
+	/**
+	 * Refund assistance only: external link and read-only reconciliation information.
+	 * WooCommerce remains responsible for recording manual refunds.
+	 */
+	public function display_refund_assistance( $order_id ) {
+		$order = wc_get_order( $order_id );
+		if ( ! $this->valid_order( $order ) || ! $order->get_transaction_id() || ! current_user_can( 'edit_shop_orders' ) ) return;
+		$paid = $this->cents( $this->order_meta( $order, '_satdpaga_paid_amount' ) );
+		if ( $paid <= 0 ) return;
+		$currency = array( 'currency' => $order->get_currency() );
+		?>
+		<tr><td colspan="3">
+			<p><strong><?php esc_html_e( 'Reembolso InfinitePay', 'satdz-payment-gateway' ); ?></strong></p>
+			<p><?php esc_html_e( 'Valor pago na InfinitePay:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( wc_price( $paid / 100, $currency ) ); ?></p>
+			<p><?php esc_html_e( 'Reembolso registrado no WooCommerce:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( wc_price( $order->get_total_refunded(), $currency ) ); ?></p>
+			<p><?php esc_html_e( 'Transação:', 'satdz-payment-gateway' ); ?> <code><?php echo esc_html( $order->get_transaction_id() ); ?></code></p>
+			<?php if ( $order->get_meta( '_satdpaga_refund_notice' ) ) : ?>
+				<p><strong><?php esc_html_e( 'Aviso de estorno recebido — confira na InfinitePay.', 'satdz-payment-gateway' ); ?></strong></p>
+			<?php endif; ?>
+			<p><a class="button" href="<?php echo esc_url( 'https://app.infinitepay.io/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Abrir InfinitePay para estornar', 'satdz-payment-gateway' ); ?></a></p>
+			<p><small><?php esc_html_e( 'A devolução deve ser feita na InfinitePay. O reembolso manual do WooCommerce não devolve dinheiro. Confira o extrato e registre apenas uma vez, sem repetir um estorno já realizado.', 'satdz-payment-gateway' ); ?></small></p>
+		</td></tr>
+		<?php
+	}
+
 	public function display_admin_pix_totals( $order_id ) {
 		$order = wc_get_order( $order_id );
 		$summary = $this->confirmed_pix_summary( $order );
@@ -716,9 +1021,11 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 			<?php
 			$confirmed_amount = $paid ? $this->cents( $this->order_meta( $order, '_satdpaga_paid_amount' ) ) : -1;
 			$confirmed_discount = $paid ? $this->cents( $this->order_meta( $order, '_satdpaga_applied_discount_cents' ) ) : -1;
+			$accounting_plan = $order->get_meta( '_satdpaga_pix_accounting_plan' );
+			$original_amount = $paid && is_array( $accounting_plan ) && ( $accounting_plan['paid'] ?? null ) === $confirmed_amount ? $this->cents( $accounting_plan['original'] ?? null ) : -1;
 			$is_pix = $paid && 'pix' === $this->order_meta( $order, '_satdpaga_capture_method' );
 			?>
-			<p class="satdz-ip__order">Pedido #<?php echo esc_html( $order->get_order_number() ); ?> &middot; <?php esc_html_e( 'Total do pedido:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( $order->get_formatted_order_total() ); ?></p>
+			<p class="satdz-ip__order">Pedido #<?php echo esc_html( $order->get_order_number() ); ?> &middot; <?php esc_html_e( 'Total original do pedido:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( $original_amount > 0 ? wc_price( $original_amount / 100, array( 'currency' => $order->get_currency() ) ) : $order->get_formatted_order_total() ); ?></p>
 			<?php if ( $confirmed_amount > 0 ) : ?>
 				<?php if ( $is_pix && $confirmed_discount > 0 ) : ?>
 					<p><?php esc_html_e( 'Desconto Pix:', 'satdz-payment-gateway' ); ?> <?php echo wp_kses_post( wc_price( $confirmed_discount / 100, array( 'currency' => $order->get_currency() ) ) ); ?></p>

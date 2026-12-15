@@ -4,7 +4,7 @@ Tags: payments, infinitepay, pix, credit card, woocommerce
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.4
+Stable tag: 1.4.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -19,6 +19,7 @@ An independent, unofficial integration with InfinitePay for Brazilian WooCommerc
 * Optional Pix discount on merchandise only, excluding shipping and additional fees.
 * Optional delivery address settings and checkout prefill.
 * Setup guides for the InfiniteTag and API key.
+* Display the confirmed amount paid and Pix discount in order details. For supported new orders, reconcile the WooCommerce total with the verified Pix payment.
 
 An InfinitePay account is required. Provider fees and terms apply. Card billing address requirements are controlled by InfinitePay. The plugin does not collect card data.
 
@@ -49,9 +50,17 @@ Do not activate this edition alongside the GitHub edition. Version 1.4.1 uses a 
 
 No. The delivery address option does not control mandatory card billing fields.
 
+= How is the Pix discount recorded? =
+
+For supported new orders, the verified Pix discount is allocated to merchandise line totals before the order is marked paid. The experimental extension supports tax-free orders with existing discounts and a single taxable line with a single non-compound historical rate when the final gross amount can be reconciled exactly in cents. Shipping and additional fees are preserved. Unsupported accounting conditions, including shipping/fee taxes and complex tax configurations, retain the original accounting totals; the confirmed Pix amount is displayed separately. Existing paid orders are not recalculated. Check reconciliation before using the plugin in production.
+
+= Can I refund payments directly from WooCommerce? =
+
+Automatic refunds through InfinitePay are not supported by this plugin. The order screen provides a link to the provider and reconciliation information. Refund notifications, when received, require manual verification. Return the funds through InfinitePay and record the corresponding refund in WooCommerce only once. A manual refund recorded in WooCommerce does not itself return money to the customer. Check the provider transaction before recording or repeating a refund.
+
 = How are updates delivered? =
 
-Through WordPress.org after approval. This edition has no external updater.
+Through WordPress.org. This edition has no external updater.
 
 == Screenshots ==
 
@@ -63,6 +72,17 @@ Through WordPress.org after approval. This edition has no external updater.
 6. Payment confirmation and return to the store.
 
 == Changelog ==
+
+= 1.4.7 =
+* Experimental: reconcile confirmed Pix discounts for new orders with standard coupons and simple tax scenarios. Existing coupon records and shipping amounts remain unchanged. A single taxable product line with a single non-compound historical tax rate and no shipping/fee tax is supported when exact cent reconciliation is possible. Other tax configurations continue to display the confirmed payment separately. Historical paid orders are not recalculated.
+
+= 1.4.6 =
+* Accept the authorized Pix discount rounded or truncated to cents, while maintaining amount and transaction validation.
+* Schedule payment verification retries after an authenticated payment webhook when necessary.
+* Add refund assistance to order administration and request refund notifications for new links. Notifications are informational only; the merchant must verify and perform refunds in InfinitePay. No automatic refund or accounting change is triggered by a refund notification.
+
+= 1.4.5 =
+* Reconcile verified Pix discounts on merchandise line totals before payment completion for new orders without taxes or prior discounts. Shipping and additional fees are not discounted. Historical orders and unsupported cases retain their original accounting totals and display the confirmed amount separately.
 
 = 1.4.4 =
 * Show confirmed Pix discounts and captured amounts in the WooCommerce order summary and admin order totals. Native accounting totals and refund balances are not recalculated.
