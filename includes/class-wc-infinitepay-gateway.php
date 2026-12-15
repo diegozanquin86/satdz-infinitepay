@@ -476,6 +476,7 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
         // Links anteriores à atualização continuam válidos sem regenerar a cobrança.
         $provided = $this->field( $query, $token ? 'token' : 'key' );
         if ( ! $provided || ! hash_equals( $token ?: $order->get_order_key(), $provided ) ) wp_send_json( array( 'success' => false ), 403 );
+		$this->log( sprintf( 'Webhook autenticado: pedido %d; %s', $order->get_id(), $this->refund_diagnostic_fields( $payload ) ) );
 		if ( ! $order || ! is_array( $payload ) || ! hash_equals( (string) $this->order_meta( $order, '_satdpaga_order_nsu' ), $this->field( $payload, 'order_nsu' ) ) ) {
 			wp_send_json( array( 'success' => false ), 400 );
 		}
@@ -483,6 +484,7 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 		$slug = $this->field( $payload, 'invoice_slug' ) ?: $this->field( $payload, 'slug' );
 		$event = $this->field( $payload, 'event' );
 		if ( 'refunded' === $event ) {
+			$this->log( sprintf( 'Aviso refunded: pedido %d; transacao confere=%s; slug confere=%s.', $order->get_id(), $tx && hash_equals( (string) $order->get_transaction_id(), $tx ) ? 'sim' : 'nao', $slug && hash_equals( (string) $this->order_meta( $order, '_satdpaga_slug' ), $slug ) ? 'sim' : 'nao' ) );
 			// The provider does not document a signed refund payload or a refund verification endpoint.
 			// Never change accounting or issue a refund based on this notification.
 			if ( ! $tx || ! $slug || ! hash_equals( (string) $order->get_transaction_id(), $tx ) || ! hash_equals( (string) $this->order_meta( $order, '_satdpaga_slug' ), $slug ) ) {
@@ -502,6 +504,7 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 			wp_send_json( array( 'success' => true ), 200 );
 		}
 		if ( '' !== $event && 'paid' !== $event ) wp_send_json( array( 'success' => true ), 200 );
+		if ( $order->is_paid() ) $this->log( sprintf( 'Webhook de pedido ja pago: pedido %d; evento sem estorno explicito; nenhuma baixa adicional.', $order->get_id() ) );
 		if ( ! $tx || ! $slug ) wp_send_json( array( 'success' => false ), 400 );
 		$ok = $this->confirm_payment( $order, $tx, $slug );
 		if ( ! $ok && ! $order->is_paid() && ! $order->has_status( array( 'cancelled', 'refunded' ) ) ) {
@@ -955,6 +958,54 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 	 * Refund assistance only: external link and read-only reconciliation information.
 	 * WooCommerce remains responsible for recording manual refunds.
 	 */
+	/**
+	 * Diagnostic only: never store raw bodies, credentials or customer data.
+	 * Unknown fields and values are not copied to logs or order notes.
+	 */
+	private function refund_diagnostic_fields( $data ) {
+		if ( ! is_array( $data ) ) return 'json=invalid';
+		$parts = array();
+		$allowed = array( 'created', 'paid', 'settled', 'canceled', 'cancelled', 'refunded', 'payment_failed', 'pending', 'approved' );
+		foreach ( array( 'event', 'type', 'status' ) as $key ) {
+			$value = $data[ $key ] ?? null;
+			$parts[] = $key . '=' . ( null === $value ? 'absent' : ( in_array( $value, $allowed, true ) ? $value : 'unknown' ) );
+		}
+		foreach ( array( 'success', 'paid', 'refunded', 'canceled' ) as $key ) {
+			$value = $data[ $key ] ?? null;
+			$parts[] = $key . '=' . ( is_bool( $value ) ? ( $value ? 'true' : 'false' ) : ( null === $value ? 'absent' : 'unknown' ) );
+		}
+		foreach ( array( 'order_nsu', 'transaction_nsu', 'invoice_slug', 'slug', 'data' ) as $key ) {
+			$parts[] = $key . '=' . ( isset( $data[ $key ] ) ? 'present' : 'absent' );
+		}
+		return implode( '; ', $parts );
+	}
+
+	/**
+	 * Called by the native WooCommerce order action (nonce-protected by core).
+	 * A payment_check response is not proof of a refund. Never mutate totals,
+	 * payment state or refund records in this action.
+	 */
+	public function diagnose_refund_status( $order ) {
+		if ( ! $this->valid_order( $order ) || ! current_user_can( 'manage_woocommerce' ) || ! current_user_can( 'edit_shop_orders' ) ) return;
+		$id = $order->get_id();
+		$tx = (string) $order->get_transaction_id();
+		$slug = (string) $this->order_meta( $order, '_satdpaga_slug' );
+		if ( ! $tx || ! $slug ) {
+			$order->add_order_note( __( 'InfinitePay: diagnóstico indisponível. Referência original da transação ou do link ausente.', 'satdz-payment-gateway' ) );
+			return;
+		}
+		$key = 'satdpaga_refdiag_' . absint( $id );
+		if ( get_transient( $key ) ) return;
+		set_transient( $key, 1, 30 );
+		$handle = (string) $this->order_meta( $order, '_satdpaga_handle' ) ?: $this->handle;
+		$api = new SATDPAGA_InfinitePay_API( $handle, $this->api_key, array( $this, 'log' ) );
+		$result = $api->payment_check( (string) $this->order_meta( $order, '_satdpaga_order_nsu' ), $tx, $slug );
+		$summary = is_wp_error( $result ) ? 'api_error' : $this->refund_diagnostic_fields( $result );
+		$this->log( sprintf( 'Diagnostico de estorno: pedido %d; %s', $id, $summary ) );
+		/* translators: %s: restricted technical diagnostic fields from payment_check. */
+		$order->add_order_note( sprintf( __( 'InfinitePay: diagnóstico da consulta de pagamento: %s. Esta resposta não comprova estorno. Confira na Conta Web; nenhum valor ou status foi alterado.', 'satdz-payment-gateway' ), $summary ) );
+	}
+
 	public function display_refund_assistance( $order_id ) {
 		$order = wc_get_order( $order_id );
 		if ( ! $this->valid_order( $order ) || ! $order->get_transaction_id() || ! current_user_can( 'edit_shop_orders' ) ) return;
@@ -971,6 +1022,7 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 				<p><strong><?php esc_html_e( 'Aviso de estorno recebido — confira na InfinitePay.', 'satdz-payment-gateway' ); ?></strong></p>
 			<?php endif; ?>
 			<p><a class="button" href="<?php echo esc_url( 'https://app.infinitepay.io/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Abrir InfinitePay para estornar', 'satdz-payment-gateway' ); ?></a></p>
+			<p><small><?php esc_html_e( 'Para investigar um estorno já feito, use Consultar InfinitePay (diagnóstico) no menu Ações do pedido. A consulta não devolve dinheiro.', 'satdz-payment-gateway' ); ?></small></p>
 			<p><small><?php esc_html_e( 'A devolução deve ser feita na InfinitePay. O reembolso manual do WooCommerce não devolve dinheiro. Confira o extrato e registre apenas uma vez, sem repetir um estorno já realizado.', 'satdz-payment-gateway' ); ?></small></p>
 		</td></tr>
 		<?php
