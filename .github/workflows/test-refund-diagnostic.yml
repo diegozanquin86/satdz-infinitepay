@@ -1,0 +1,35 @@
+name: Testar laboratorio InfinitePay 1.4.8
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 'a211f9024b73f063aff20eada1973dd2d874c963'
+          persist-credentials: false
+      - name: Validar PHP e simulacoes de conciliacao
+        run: |
+          set -euo pipefail
+          grep -F "Version:     1.4.8" wc-infinitepay.php
+          grep -Fx "Stable tag: 1.4.8" readme.txt
+          find . -name '*.php' -print0 | xargs -0 -r -n1 php -l
+          php tests/pix-accounting.php
+      - name: Gerar ZIP de teste sem publicar
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/package/satdz-payment-gateway"
+          git archive HEAD assets includes wc-infinitepay.php index.php readme.txt README.md LICENSE.txt SECURITY.md | tar -x -C "$RUNNER_TEMP/package/satdz-payment-gateway"
+          cd "$RUNNER_TEMP/package"
+          zip -q -r "$RUNNER_TEMP/satdz-payment-gateway.zip" satdz-payment-gateway
+          unzip -t "$RUNNER_TEMP/satdz-payment-gateway.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: satdz-payment-gateway-1.4.8-laboratorio
+          path: ${{ runner.temp }}/satdz-payment-gateway.zip
+          if-no-files-found: error
