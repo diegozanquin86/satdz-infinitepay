@@ -2,7 +2,7 @@
 // CLI-only test harness with fake WooCommerce objects. Never included in the plugin ZIP.
 if ( PHP_SAPI !== 'cli' ) exit( 1 );
 define( 'ABSPATH', __DIR__ );
-class WC_Payment_Gateway {}
+class WC_Payment_Gateway { public $id = 'satdpaga_infinitepay'; }
 function wc_get_price_decimals() { return 2; }
 function wc_get_order( $id ) { return $GLOBALS['test_order']; }
 require dirname( __DIR__ ) . '/includes/class-wc-infinitepay-gateway.php';
@@ -168,3 +168,45 @@ check( false !== strpos( $summary, 'transaction_nsu=present' ) && false === strp
 $summary = $diagnostic->invoke( $gateway, array( 'success' => false ) );
 check( false !== strpos( $summary, 'paid=absent' ) && false !== strpos( $summary, 'refunded=absent' ), 'Absent fields not mistaken for refund or unpaid' );
 check( 'json=invalid' === $diagnostic->invoke( $gateway, null ), 'Invalid JSON diagnostic' );
+
+$negative = $class->getMethod( 'negative_payment_check' );
+$negative->setAccessible( true );
+check( $negative->invoke( $gateway, array( 'success' => true, 'paid' => false ) ), 'Explicit negative payment check eligible only for manual confirmation' );
+foreach ( array( array( 'success' => true ), array( 'success' => false, 'paid' => false ), array( 'success' => true, 'paid' => true ), array( 'success' => true, 'paid' => 'false' ), null ) as $bad ) {
+	check( ! $negative->invoke( $gateway, $bad ), 'Unverified negative payment check rejected' );
+}
+class TestRefundOrder extends TestOrder {
+	public $refunds = array(), $paid = true, $refunded = 0, $tx = 'test-tx', $date_paid = true;
+	public function get_payment_method() { return 'satdpaga_infinitepay'; }
+	public function get_currency() { return 'BRL'; }
+	public function is_paid() { return $this->paid; }
+	public function get_date_paid() { return $this->date_paid; }
+	public function get_transaction_id() { return $this->tx; }
+	public function get_refunds() { return $this->refunds; }
+	public function get_total_refunded() { return $this->refunded; }
+	public function meta_exists( $key ) { return array_key_exists( $key, $this->meta ); }
+}
+function current_user_can( $capability ) { return $GLOBALS['refund_test_permission'] ?? true; }
+$o = new TestRefundOrder( array( 1 => 5.00 ) );
+$o->meta = array( '_satdpaga_order_nsu' => 'ref', '_satdpaga_slug' => 'slug', '_satdpaga_paid_amount' => 500 );
+$candidate = $class->getMethod( 'refund_candidate_amount' );
+$candidate->setAccessible( true );
+check( 500 === $candidate->invoke( $gateway, $o ), 'Captured amount equals order total' );
+check( ! $gateway->can_record_external_refund( $o ), 'No confirmation action without fresh check' );
+$o->meta['_satdpaga_refdiag_candidate'] = time();
+check( $gateway->can_record_external_refund( $o ), 'Confirmation action available after recent negative check' );
+$GLOBALS['refund_test_permission'] = false;
+check( ! $gateway->can_record_external_refund( $o ), 'Unauthorized confirmation blocked' );
+$GLOBALS['refund_test_permission'] = true;
+$o->refunds = array( 10 );
+check( ! $gateway->can_record_external_refund( $o ), 'Existing refund blocks duplicate' );
+$o->refunds = array(); $o->refunded = 1;
+check( ! $gateway->can_record_external_refund( $o ), 'Partial refund blocks integral action' );
+$o->refunded = 0; $o->total = 5.50;
+check( ! $gateway->can_record_external_refund( $o ), 'Unreconciled amount blocks integral action' );
+$o->total = 5; $o->paid = false;
+check( ! $gateway->can_record_external_refund( $o ), 'Unpaid order blocked' );
+$o->paid = true; $o->date_paid = false;
+check( ! $gateway->can_record_external_refund( $o ), 'Missing historical paid date blocked' );
+$o->date_paid = true; $o->meta['_satdpaga_refdiag_candidate'] = time() - 901;
+check( ! $gateway->can_record_external_refund( $o ), 'Expired confirmation blocked' );
