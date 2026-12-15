@@ -48,11 +48,11 @@ Não. A opção de endereço de entrega não controla os campos obrigatórios de
 
 **Como o desconto Pix é registrado?**
 
-Nos novos pedidos sem impostos, cupons ou descontos anteriores, o desconto Pix confirmado é distribuído entre os valores dos produtos antes de marcar o pedido como pago. O frete e as taxas adicionais são preservados. Pedidos com impostos, descontos anteriores ou outras condições contábeis não suportadas mantêm os totais originais, com o valor confirmado exibido separadamente. Pedidos antigos já pagos não são recalculados. Confira a conciliação antes de usar em produção.
+Nos novos pedidos compatíveis, o desconto Pix confirmado é distribuído entre os valores dos produtos antes de marcar o pedido como pago. A extensão experimental permite conciliar pedidos sem impostos com descontos anteriores, e pedidos com uma única linha tributada por uma alíquota histórica não composta quando o valor final pode ser conciliado exatamente em centavos. O frete e as taxas adicionais são preservados. Casos não suportados, incluindo impostos sobre frete ou taxas adicionais e configurações tributárias complexas, mantêm os totais originais e exibem separadamente o valor confirmado. Pedidos antigos já pagos não são recalculados. Confira a conciliação antes de usar em produção.
 
 **Posso reembolsar pagamentos diretamente pelo WooCommerce?**
 
-O plugin não oferece reembolso automático pela InfinitePay. Devolva os valores pela InfinitePay e registre o reembolso correspondente no WooCommerce apenas uma vez. O registro manual no WooCommerce não devolve o dinheiro ao cliente. Confira a transação no provedor antes de registrar ou repetir um reembolso.
+O plugin não oferece reembolso automático pela InfinitePay. A tela do pedido apresenta um link para o provedor e informações para conciliação. Avisos de estorno, quando recebidos, exigem conferência manual. Devolva os valores pela InfinitePay e registre o reembolso correspondente no WooCommerce apenas uma vez. O registro manual no WooCommerce não devolve o dinheiro ao cliente. Confira a transação no provedor antes de registrar ou repetir um reembolso.
 
 **Como são distribuídas as atualizações?**
 
@@ -68,6 +68,16 @@ Pelo WordPress.org. Esta edição não possui atualizador externo.
 6. Confirmação do pagamento e retorno à loja.
 
 ## Histórico de alterações
+
+### 1.4.7
+
+* Conciliação experimental do desconto Pix confirmado em novos pedidos com cupons comuns e impostos simples. Os registros de cupons existentes e os valores de frete são preservados. Suporte a uma única linha de produto tributada por uma alíquota histórica não composta, sem impostos no frete ou taxas adicionais, quando a conciliação exata em centavos é possível. Outras configurações tributárias continuam exibindo o pagamento confirmado separadamente. Pedidos antigos pagos não são recalculados.
+
+### 1.4.6
+
+* Aceita o desconto Pix autorizado arredondado ou truncado em centavos, preservando a validação de valores e transações.
+* Agenda novas verificações de pagamento após webhook autenticado, quando necessário.
+* Inclui assistência ao estorno na administração do pedido e solicita notificações de estorno para novos links. As notificações são informativas; o lojista deve conferir e realizar o estorno na InfinitePay. Não há reembolso automático nem alteração contábil disparada pelo aviso de estorno.
 
 ### 1.4.5
 
