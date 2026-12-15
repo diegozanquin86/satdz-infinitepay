@@ -4,7 +4,7 @@ Tags: payments, infinitepay, pix, credit card, woocommerce
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.6
+Stable tag: 1.4.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -52,7 +52,7 @@ No. The delivery address option does not control mandatory card billing fields.
 
 = How is the Pix discount recorded? =
 
-For new orders without taxes, coupons or prior discounts, the verified Pix discount is allocated to merchandise line totals before the order is marked paid. Shipping and additional fees are preserved. Orders with taxes, prior discounts or other unsupported accounting conditions retain their original accounting totals; the confirmed Pix amount is displayed separately. Existing paid orders are not recalculated. Check reconciliation before using the plugin in production.
+For supported new orders, the verified Pix discount is allocated to merchandise line totals before the order is marked paid. The experimental extension supports tax-free orders with existing discounts and a single taxable line with a single non-compound historical rate when the final gross amount can be reconciled exactly in cents. Shipping and additional fees are preserved. Unsupported accounting conditions, including shipping/fee taxes and complex tax configurations, retain the original accounting totals; the confirmed Pix amount is displayed separately. Existing paid orders are not recalculated. Check reconciliation before using the plugin in production.
 
 = Can I refund payments directly from WooCommerce? =
 
@@ -72,6 +72,9 @@ Through WordPress.org. This edition has no external updater.
 6. Payment confirmation and return to the store.
 
 == Changelog ==
+
+= 1.4.7 =
+* Experimental: reconcile confirmed Pix discounts for new orders with standard coupons and simple tax scenarios. Existing coupon records and shipping amounts remain unchanged. A single taxable product line with a single non-compound historical tax rate and no shipping/fee tax is supported when exact cent reconciliation is possible. Other tax configurations continue to display the confirmed payment separately. Historical paid orders are not recalculated.
 
 = 1.4.6 =
 * Accept the authorized Pix discount rounded or truncated to cents, while maintaining amount and transaction validation.
