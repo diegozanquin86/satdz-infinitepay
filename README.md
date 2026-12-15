@@ -1,6 +1,6 @@
 # Payment Gateway for InfinitePay
 
-Edição experimental 1.4.6, preparada para publicação no WordPress.org após testes. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição são distribuídas exclusivamente pelo WordPress.org. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
+Edição experimental 1.4.7, preparada para publicação no WordPress.org após testes. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição são distribuídas exclusivamente pelo WordPress.org. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
 
 Testes básicos de integração concluídos em WordPress 7.2 e PHP 8.5. A edição 1.4.2 foi publicada. A edição 1.4.5 está em preparação para publicação.
 
@@ -51,3 +51,7 @@ Piloto restrito a novas cobranças Pix, sem impostos ou descontos anteriores, co
 ## 1.4.6 — laboratório
 
 Corrige arredondamento do Pix confirmado e agenda novas consultas após webhook autenticado. Solicita eventos paid/refunded nas novas cobranças. Painel de assistência ao estorno e aviso experimental do webhook, sem devolver dinheiro, alterar status ou criar reembolso. O formato do payload de estorno ainda precisa ser validado com evento real. Não publicar antes dos testes de regressão e da conferência no WooCommerce.
+
+## 1.4.7 — laboratório
+
+A 1.4.6 confirmou o pedido 12484 via Pix de R$ 3,07 antes do retorno do cliente em 15/12/2026. A nova edição preserva a lógica de confirmação e assistência de estorno. Estende experimentalmente a conciliação de novos pedidos com cupons e imposto simples: uma linha tributada, uma alíquota histórica não composta, sem imposto no frete/taxas adicionais, com valores representáveis ao centavo. Cupons anteriores permanecem registrados. Casos complexos continuam com a conciliação visual. Não recalcula pedidos antigos já pagos. Testes unitários simulados e validação real do WooCommerce ainda necessários; não publicar automaticamente.
