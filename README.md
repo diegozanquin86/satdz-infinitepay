@@ -1,6 +1,6 @@
 # Payment Gateway for InfinitePay
 
-Edição experimental 1.4.5, preparada para publicação no WordPress.org após testes. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição são distribuídas exclusivamente pelo WordPress.org. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
+Edição experimental 1.4.6, preparada para publicação no WordPress.org após testes. Integração independente e não oficial, mantida por Diego ZANQUIN, com créditos à base original de Flavio. Atualizações desta edição são distribuídas exclusivamente pelo WordPress.org. Não instale simultaneamente com a edição GitHub. Consulte [readme.txt](readme.txt) para instalação, serviços externos, privacidade e histórico; [LICENSE.txt](LICENSE.txt) e [SECURITY.md](SECURITY.md) para licença e segurança.
 
 Testes básicos de integração concluídos em WordPress 7.2 e PHP 8.5. A edição 1.4.2 foi publicada. A edição 1.4.5 está em preparação para publicação.
 
@@ -47,3 +47,7 @@ Piloto restrito a novas cobranças Pix, sem impostos ou descontos anteriores, co
 - Pedido 12505: mercadoria de R$ 5,00, frete de R$ 29,49, desconto de R$ 0,35, total de R$ 34,14 confirmado no extrato.
 - Reembolso manual de R$ 34,14 registrado no WooCommerce; devolução pelo provedor não confirmada. Não há suporte a estorno automático.
 - Pendências: cartão na 1.4.5, Plugin Check, testes dos cenários com impostos/cupons, HPOS e relatórios. Não publicar antes de validar o candidato final.
+
+## 1.4.6 — laboratório
+
+Corrige arredondamento do Pix confirmado e agenda novas consultas após webhook autenticado. Solicita eventos paid/refunded nas novas cobranças. Painel de assistência ao estorno e aviso experimental do webhook, sem devolver dinheiro, alterar status ou criar reembolso. O formato do payload de estorno ainda precisa ser validado com evento real. Não publicar antes dos testes de regressão e da conferência no WooCommerce.
