@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Payment Gateway for InfinitePay
  * Description: Meio de pagamento InfinitePay (Checkout Integrado) para WooCommerce. Redireciona o cliente para o checkout da InfinitePay e confirma o pagamento de volta na loja.
- * Version:     1.4.7
+ * Version:     1.4.8
  * Author:      Diego ZANQUIN
  * Author URI:  https://satdzz.com.br
  * License:     GPLv2 or later
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SATDPAGA_VERSION', '1.4.7' );
+define( 'SATDPAGA_VERSION', '1.4.8' );
 define( 'SATDPAGA_FILE', __FILE__ );
 define( 'SATDPAGA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SATDPAGA_URL', plugin_dir_url( __FILE__ ) );
@@ -62,6 +62,17 @@ function satdpaga_init() {
 			satdpaga_gateway()->display_refund_assistance( $order_id );
 		}
 	}, 20 );
+
+	// Native order actions use WooCommerce's existing admin nonce and permissions.
+	add_filter( 'woocommerce_order_actions', function ( $actions, $order = null ) {
+		if ( $order instanceof WC_Order && current_user_can( 'manage_woocommerce' ) && current_user_can( 'edit_shop_orders' ) && in_array( $order->get_payment_method(), array( 'satdpaga_infinitepay', 'infinitepay' ), true ) && $order->get_transaction_id() ) {
+			$actions['satdpaga_refund_diagnostic'] = __( 'Consultar InfinitePay (diagnóstico)', 'satdz-payment-gateway' );
+		}
+		return $actions;
+	}, 20, 2 );
+	add_action( 'woocommerce_order_action_satdpaga_refund_diagnostic', function ( $order ) {
+		satdpaga_gateway()->diagnose_refund_status( $order );
+	} );
 
 	// Register callbacks independently of checkout gateway instantiation.
 	add_action( 'woocommerce_api_satdpaga_callback', function () { satdpaga_gateway()->handle_callback(); } );
