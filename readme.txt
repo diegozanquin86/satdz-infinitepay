@@ -4,7 +4,7 @@ Tags: payments, infinitepay, pix, credit card, woocommerce
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.7
+Stable tag: 1.4.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -56,7 +56,7 @@ For supported new orders, the verified Pix discount is allocated to merchandise 
 
 = Can I refund payments directly from WooCommerce? =
 
-Automatic refunds through InfinitePay are not supported by this plugin. The order screen provides a link to the provider and reconciliation information. Refund notifications, when received, require manual verification. Return the funds through InfinitePay and record the corresponding refund in WooCommerce only once. A manual refund recorded in WooCommerce does not itself return money to the customer. Check the provider transaction before recording or repeating a refund.
+Automatic refunds through InfinitePay are not supported by this plugin. The order screen provides a link to the provider and reconciliation information. Refund notifications, when received, require manual verification. The diagnostic order action queries the original payment and records a private technical note without changing its status. Return the funds through InfinitePay and record the corresponding refund in WooCommerce only once. A manual refund recorded in WooCommerce does not itself return money to the customer. Check the provider transaction before recording or repeating a refund.
 
 = How are updates delivered? =
 
@@ -72,6 +72,9 @@ Through WordPress.org. This edition has no external updater.
 6. Payment confirmation and return to the store.
 
 == Changelog ==
+
+= 1.4.8 =
+* Laboratory: add a read-only payment status diagnostic in the WooCommerce order actions menu and restricted debug logs for authenticated webhooks. The diagnostic writes a private order note, without issuing refunds or changing accounting or payment status. The API response alone does not establish that a refund occurred.
 
 = 1.4.7 =
 * Experimental: reconcile confirmed Pix discounts for new orders with standard coupons and simple tax scenarios. Existing coupon records and shipping amounts remain unchanged. A single taxable product line with a single non-compound historical tax rate and no shipping/fee tax is supported when exact cent reconciliation is possible. Other tax configurations continue to display the confirmed payment separately. Historical paid orders are not recalculated.
