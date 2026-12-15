@@ -19,6 +19,7 @@ An independent, unofficial integration with InfinitePay for Brazilian WooCommerc
 * Optional Pix discount on merchandise only, excluding shipping and additional fees.
 * Optional delivery address settings and checkout prefill.
 * Setup guides for the InfiniteTag and API key.
+* Display the confirmed amount paid and Pix discount in order details. For supported new orders, reconcile the WooCommerce total with the verified Pix payment.
 
 An InfinitePay account is required. Provider fees and terms apply. Card billing address requirements are controlled by InfinitePay. The plugin does not collect card data.
 
@@ -49,9 +50,17 @@ Do not activate this edition alongside the GitHub edition. Version 1.4.1 uses a 
 
 No. The delivery address option does not control mandatory card billing fields.
 
+= How is the Pix discount recorded? =
+
+For new orders without taxes, coupons or prior discounts, the verified Pix discount is allocated to merchandise line totals before the order is marked paid. Shipping and additional fees are preserved. Orders with taxes, prior discounts or other unsupported accounting conditions retain their original accounting totals; the confirmed Pix amount is displayed separately. Existing paid orders are not recalculated. Check reconciliation before using the plugin in production.
+
+= Can I refund payments directly from WooCommerce? =
+
+Automatic refunds through InfinitePay are not supported by this plugin. Return the funds through InfinitePay and record the corresponding refund in WooCommerce only once. A manual refund recorded in WooCommerce does not itself return money to the customer. Check the provider transaction before recording or repeating a refund.
+
 = How are updates delivered? =
 
-Through WordPress.org after approval. This edition has no external updater.
+Through WordPress.org. This edition has no external updater.
 
 == Screenshots ==
 
@@ -65,7 +74,7 @@ Through WordPress.org after approval. This edition has no external updater.
 == Changelog ==
 
 = 1.4.5 =
-* Experimental: reconcile verified Pix discounts on merchandise line totals before payment completion, for newly created tax-free orders without other discounts. Shipping and fees remain unchanged. Existing orders and unsupported cases retain the 1.4.4 display behavior. Not ready for public distribution until integration and refund tests are complete.
+* Reconcile verified Pix discounts on merchandise line totals before payment completion for new orders without taxes or prior discounts. Shipping and additional fees are not discounted. Historical orders and unsupported cases retain their original accounting totals and display the confirmed amount separately.
 
 = 1.4.4 =
 * Show confirmed Pix discounts and captured amounts in the WooCommerce order summary and admin order totals. Native accounting totals and refund balances are not recalculated.
