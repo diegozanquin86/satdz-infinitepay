@@ -159,3 +159,12 @@ check( 'unsupported' === extended_test( $o, 330, 307, 23 ) && 330 === cents_test
 $o->taxrows[2]->compound = false;
 // 3.02 cannot be expressed by a cent-exact net and 10% tax (2.74+0.27=3.01; 2.75+0.28=3.03).
 check( 'unsupported' === extended_test( $o, 330, 302, 28 ) && 330 === cents_test( $o->total ), 'Non-representable tax rounding uses fallback' );
+
+$diagnostic = $class->getMethod( 'refund_diagnostic_fields' );
+$diagnostic->setAccessible( true );
+$summary = $diagnostic->invoke( $gateway, array( 'event' => 'refunded', 'paid' => false, 'refunded' => true, 'transaction_nsu' => 'secret-tx', 'order_nsu' => 'secret-order', 'customer' => array( 'email' => 'private@example.com' ), 'status' => 'unknown-private-value' ) );
+check( false !== strpos( $summary, 'event=refunded' ) && false !== strpos( $summary, 'paid=false' ) && false !== strpos( $summary, 'refunded=true' ), 'Explicit event and flags visible in diagnostic' );
+check( false !== strpos( $summary, 'transaction_nsu=present' ) && false === strpos( $summary, 'secret-' ) && false === strpos( $summary, 'private' ), 'Diagnostic excludes identifiers and private values' );
+$summary = $diagnostic->invoke( $gateway, array( 'success' => false ) );
+check( false !== strpos( $summary, 'paid=absent' ) && false !== strpos( $summary, 'refunded=absent' ), 'Absent fields not mistaken for refund or unpaid' );
+check( 'json=invalid' === $diagnostic->invoke( $gateway, null ), 'Invalid JSON diagnostic' );
