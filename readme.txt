@@ -4,7 +4,7 @@ Tags: payments, infinitepay, pix, credit card, woocommerce
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.5
+Stable tag: 1.4.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -56,7 +56,7 @@ For new orders without taxes, coupons or prior discounts, the verified Pix disco
 
 = Can I refund payments directly from WooCommerce? =
 
-Automatic refunds through InfinitePay are not supported by this plugin. Return the funds through InfinitePay and record the corresponding refund in WooCommerce only once. A manual refund recorded in WooCommerce does not itself return money to the customer. Check the provider transaction before recording or repeating a refund.
+Automatic refunds through InfinitePay are not supported by this plugin. The order screen provides a link to the provider and reconciliation information. Refund notifications, when received, require manual verification. Return the funds through InfinitePay and record the corresponding refund in WooCommerce only once. A manual refund recorded in WooCommerce does not itself return money to the customer. Check the provider transaction before recording or repeating a refund.
 
 = How are updates delivered? =
 
@@ -72,6 +72,11 @@ Through WordPress.org. This edition has no external updater.
 6. Payment confirmation and return to the store.
 
 == Changelog ==
+
+= 1.4.6 =
+* Accept the authorized Pix discount rounded or truncated to cents, while maintaining amount and transaction validation.
+* Schedule payment verification retries after an authenticated payment webhook when necessary.
+* Add refund assistance to order administration and request refund notifications for new links. Notifications are informational only; the merchant must verify and perform refunds in InfinitePay. No automatic refund or accounting change is triggered by a refund notification.
 
 = 1.4.5 =
 * Reconcile verified Pix discounts on merchandise line totals before payment completion for new orders without taxes or prior discounts. Shipping and additional fees are not discounted. Historical orders and unsupported cases retain their original accounting totals and display the confirmed amount separately.
