@@ -41,7 +41,7 @@ class SATDPAGA_InfinitePay_API {
 		);
 
 		if ( ! empty( $args['webhook_url'] ) ) {
-			$body['webhook_url'] = $args['webhook_url'];
+			$body['webhook'] = array( 'url' => $args['webhook_url'], 'events' => array( 'paid', 'refunded' ) );
 		}
 		if ( ! empty( $args['customer'] ) ) {
 			$body['customer'] = $args['customer'];
