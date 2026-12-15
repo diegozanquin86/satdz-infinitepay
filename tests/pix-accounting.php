@@ -74,3 +74,19 @@ $o = new TestOrder( array( 1 => 5.00 ) ); $o->coupon = true;
 check( 'unsupported' === apply_test( $o, 500, 465, 35 ) && 5.00 === $o->total, 'Coupon order preserved' );
 $o = new TestOrder( array( 1 => 5.00 ) );
 check( 'unsupported' === apply_test( $o, 500, 464, 35 ) && 5.00 === $o->total, 'Unexpected captured amount refused' );
+
+$rounding = $class->getMethod( 'verified_pix_discount' );
+$rounding->setAccessible( true );
+check( 38 === $rounding->invoke( $gateway, 550, 512, 700 ), 'Pix half cent truncated: 5.50 -> 5.12' );
+check( 39 === $rounding->invoke( $gateway, 550, 511, 700 ), 'Pix half cent rounded: 5.50 -> 5.11' );
+check( 0 === $rounding->invoke( $gateway, 550, 510, 700 ), 'Reject unauthorized extra cent discount' );
+check( 35 === $rounding->invoke( $gateway, 500, 465, 700 ), 'Exact Pix discount remains valid' );
+check( 0 === $rounding->invoke( $gateway, 500, 464, 700 ), 'No tolerance for unauthorized cent' );
+check( 0 === $rounding->invoke( $gateway, 500, 465, 0 ), 'No discount without authorization' );
+require dirname( __DIR__ ) . '/includes/class-wc-infinitepay-api.php';
+class TestRefundWebhookApi extends SATDPAGA_InfinitePay_API {
+	protected function request( $method, $endpoint, array $body ) { return $body; }
+}
+$api = new TestRefundWebhookApi( 'test' );
+$body = $api->create_link( array( 'order_nsu' => 'test', 'redirect_url' => 'https://example.com/return', 'webhook_url' => 'https://example.com/callback', 'items' => array() ) );
+check( array( 'paid', 'refunded' ) === $body['webhook']['events'] && 'https://example.com/callback' === $body['webhook']['url'], 'Documented paid/refunded subscription payload' );
