@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 'c3d37f2f514074fae13737db9409f1ee1e0bdb64'
+          ref: 'b1446482b4274848115b4999753d54a73cdae1a0'
           persist-credentials: false
       - name: Validar PHP e simulacoes de conciliacao
         run: |
