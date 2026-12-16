@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Payment Gateway for InfinitePay
  * Description: Meio de pagamento InfinitePay (Checkout Integrado) para WooCommerce. Redireciona o cliente para o checkout da InfinitePay e confirma o pagamento de volta na loja.
- * Version:     1.4.9
+ * Version:     1.5.0
  * Author:      Diego ZANQUIN
  * Author URI:  https://satdzz.com.br
  * License:     GPLv2 or later
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SATDPAGA_VERSION', '1.4.9' );
+define( 'SATDPAGA_VERSION', '1.5.0' );
 define( 'SATDPAGA_FILE', __FILE__ );
 define( 'SATDPAGA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SATDPAGA_URL', plugin_dir_url( __FILE__ ) );
@@ -67,9 +67,7 @@ function satdpaga_init() {
 	add_filter( 'woocommerce_order_actions', function ( $actions, $order = null ) {
 		if ( $order instanceof WC_Order && current_user_can( 'manage_woocommerce' ) && current_user_can( 'edit_shop_orders' ) && in_array( $order->get_payment_method(), array( 'satdpaga_infinitepay', 'infinitepay' ), true ) && $order->get_transaction_id() ) {
 			$actions['satdpaga_refund_diagnostic'] = __( 'Consultar InfinitePay (diagnóstico)', 'satdz-payment-gateway' );
-			if ( satdpaga_gateway()->can_record_external_refund( $order ) ) {
-				$actions['satdpaga_record_external_refund'] = __( 'Confirmo estorno integral externo — registrar no WooCommerce', 'satdz-payment-gateway' );
-			}
+			$actions['satdpaga_record_external_refund'] = __( 'Confirmo estorno integral externo — registrar no WooCommerce', 'satdz-payment-gateway' );
 		}
 		return $actions;
 	}, 20, 2 );
