@@ -176,6 +176,8 @@ foreach ( array( array( 'success' => true ), array( 'success' => false, 'paid' =
 	check( ! $negative->invoke( $gateway, $bad ), 'Unverified negative payment check rejected' );
 }
 class TestRefundOrder extends TestOrder {
+	public $notes = array();
+	public function add_order_note( $note ) { $this->notes[] = $note; }
 	public $refunds = array(), $paid = true, $refunded = 0, $tx = 'test-tx', $date_paid = true;
 	public function get_payment_method() { return 'satdpaga_infinitepay'; }
 	public function get_currency() { return 'BRL'; }
@@ -230,3 +232,47 @@ check( false !== strpos( $reason->invoke( $gateway, $o ), 'Valor confirmado' ), 
 $o->total = 5; $o->tx = 'other-tx';
 set_transient( $key, time(), 900 );
 check( ! $gateway->can_record_external_refund( $o ), 'Negative check bound to original transaction' );
+
+/* Exercise the real diagnostic and recording methods against controlled service and CRUD doubles. */
+class WP_Error {
+	private $message;
+	public function __construct( $code, $message ) { $this->message = $message; }
+	public function get_error_message() { return $this->message; }
+}
+function is_wp_error( $value ) { return $value instanceof WP_Error; }
+function absint( $value ) { return abs( (int) $value ); }
+function wc_format_decimal( $value, $places ) { return number_format( $value, $places, '.', '' ); }
+class SATDPAGA_InfinitePay_API {
+	public function __construct( $handle, $key, $logger ) {}
+	public function payment_check( $nsu, $tx, $slug ) { return $GLOBALS['refund_api_result']; }
+}
+class TestRefundDatabase {
+	public $prefix = 'wp_';
+	public function prepare( $query, $key ) { return $query; }
+	public function get_var( $query ) { return '1'; }
+}
+$GLOBALS['wpdb'] = new TestRefundDatabase();
+function wc_create_refund( $args ) {
+	$GLOBALS['refund_created'][] = $args;
+	$GLOBALS['test_order']->refunds = array( 99 );
+	$GLOBALS['test_order']->refunded = (float) $args['amount'];
+	return (object) array( 'id' => 99 );
+}
+$o = new TestRefundOrder( array( 1 => 5.00 ) );
+$o->meta = array( '_satdpaga_order_nsu' => 'ref', '_satdpaga_slug' => 'slug', '_satdpaga_paid_amount' => 500, '_satdpaga_handle' => 'merchant' );
+$GLOBALS['test_order'] = $o;
+$GLOBALS['refund_created'] = array();
+$GLOBALS['refund_test_transients'] = array();
+$GLOBALS['refund_api_result'] = array( 'success' => true, 'paid' => false );
+check( false === $gateway->record_external_refund( $o ), 'Cannot record before recent negative check' );
+check( true === $gateway->diagnose_refund_status( $o ), 'Actual diagnostic enables confirmation' );
+check( array() === $GLOBALS['refund_created'], 'Checking or dismissing confirmation does not create a refund' );
+$GLOBALS['refund_api_result'] = array( 'success' => true, 'paid' => true );
+check( false === $gateway->record_external_refund( $o ) && array() === $GLOBALS['refund_created'], 'Fresh positive payment check prevents refund registration' );
+$GLOBALS['refund_test_transients'] = array();
+$GLOBALS['refund_api_result'] = array( 'success' => true, 'paid' => false );
+check( true === $gateway->diagnose_refund_status( $o ), 'Fresh negative check restores availability' );
+check( true === $gateway->record_external_refund( $o ), 'Explicit confirmation registers local refund' );
+$args = $GLOBALS['refund_created'][0];
+check( '5.00' === $args['amount'] && false === $args['refund_payment'] && false === $args['restock_items'], 'Exact amount, no provider refund or restock' );
+check( false === $gateway->record_external_refund( $o ) && 1 === count( $GLOBALS['refund_created'] ), 'Repeated request cannot create a second refund' );
