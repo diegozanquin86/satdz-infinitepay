@@ -1002,14 +1002,17 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 		$result = $api->payment_check( (string) $this->order_meta( $order, '_satdpaga_order_nsu' ), $tx, $slug );
 		$summary = is_wp_error( $result ) ? 'api_error' : $this->refund_diagnostic_fields( $result );
 		// A negative payment check is only a prerequisite for manual reconciliation.
-		$order->delete_meta_data( '_satdpaga_refdiag_candidate' );
+		// Store eligibility independently of WooCommerce's admin order save lifecycle.
+		$confirmation_key = $this->refund_confirmation_key( $order );
+		delete_transient( $confirmation_key );
 		if ( $this->refund_candidate_amount( $order ) > 0 && $this->negative_payment_check( $result ) ) {
-			$order->update_meta_data( '_satdpaga_refdiag_candidate', time() );
+			set_transient( $confirmation_key, time(), 900 );
 		}
-		$order->save_meta_data();
 		$this->log( sprintf( 'Diagnostico de estorno: pedido %d; %s', $id, $summary ) );
 		/* translators: %s: restricted technical diagnostic fields from payment_check. */
 		$order->add_order_note( sprintf( __( 'InfinitePay: diagnóstico da consulta de pagamento: %s. Esta resposta não comprova estorno. Confira na Conta Web; nenhum valor ou status foi alterado.', 'satdz-payment-gateway' ), $summary ) );
+		/* translators: %s: reason for refund availability or blocking. */
+		$order->add_order_note( sprintf( __( 'InfinitePay: registro de estorno externo — %s', 'satdz-payment-gateway' ), $this->refund_readiness_message( $order ) ) );
 	}
 
 	/** Strictly require an explicit negative check, not an error or a missing field. */
@@ -1017,23 +1020,48 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 		return is_array( $result ) && true === ( $result['success'] ?? null ) && false === ( $result['paid'] ?? null );
 	}
 
-	/** Only reconcile whole, previously paid orders whose accounting matches the captured amount. */
-	private function refund_candidate_amount( $order ) {
-		if ( ! $this->valid_order( $order ) || ! $order->is_paid() || ! $order->get_date_paid() || ! $order->get_transaction_id() || ! $this->order_meta( $order, '_satdpaga_slug' ) || $order->get_refunds() || (float) $order->get_total_refunded() !== 0.0 ) return 0;
+	/** Return a fixed, translated reason rather than silently hiding the action. */
+	private function refund_block_reason( $order ) {
+		if ( ! $this->valid_order( $order ) ) return __( 'Pedido incompatível com InfinitePay.', 'satdz-payment-gateway' );
+		if ( ! $order->is_paid() ) return __( 'O status atual do pedido não é considerado pago pelo WooCommerce.', 'satdz-payment-gateway' );
+		if ( ! $order->get_date_paid() ) return __( 'Data de pagamento original ausente.', 'satdz-payment-gateway' );
+		if ( ! $order->get_transaction_id() || ! $this->order_meta( $order, '_satdpaga_slug' ) ) return __( 'Referências da transação original ausentes.', 'satdz-payment-gateway' );
+		if ( $order->get_refunds() || (float) $order->get_total_refunded() !== 0.0 ) return __( 'Já existe reembolso registrado; confira os valores antes de qualquer nova ação.', 'satdz-payment-gateway' );
 		$paid = $this->cents( $this->order_meta( $order, '_satdpaga_paid_amount' ) );
 		$total = (int) round( (float) $order->get_total() * 100 );
-		return $paid > 0 && $paid === $total ? $paid : 0;
+		if ( $paid <= 0 || $paid !== $total ) return __( 'Valor confirmado não corresponde ao total contábil do pedido.', 'satdz-payment-gateway' );
+		return '';
+	}
+
+	private function refund_candidate_amount( $order ) {
+		return '' === $this->refund_block_reason( $order ) ? $this->cents( $this->order_meta( $order, '_satdpaga_paid_amount' ) ) : 0;
+	}
+
+	private function refund_confirmation_key( $order ) {
+		return 'satdpaga_refok_' . hash( 'sha256', $order->get_id() . ':' . $order->get_transaction_id() . ':' . $this->order_meta( $order, '_satdpaga_slug' ) . ':' . $order->get_total() );
 	}
 
 	public function can_record_external_refund( $order ) {
 		if ( ! current_user_can( 'manage_woocommerce' ) || ! current_user_can( 'edit_shop_orders' ) || ! $this->refund_candidate_amount( $order ) ) return false;
-		$checked = (int) $order->get_meta( '_satdpaga_refdiag_candidate' );
+		$checked = (int) get_transient( $this->refund_confirmation_key( $order ) );
 		return $checked > 0 && $checked <= time() && time() - $checked <= 900;
+	}
+
+	private function refund_readiness_message( $order ) {
+		$reason = $this->refund_block_reason( $order );
+		if ( '' !== $reason ) return $reason;
+		if ( ! $this->can_record_external_refund( $order ) ) return __( 'É necessária uma consulta compatível nos últimos 15 minutos. Execute Consultar InfinitePay (diagnóstico).', 'satdz-payment-gateway' );
+		return __( 'Registro disponível após sua confirmação de devolução integral na InfinitePay. A consulta não comprova estorno.', 'satdz-payment-gateway' );
 	}
 
 	/** Explicit merchant confirmation via WooCommerce's native nonce-protected order action. */
 	public function record_external_refund( $order ) {
-		if ( ! $this->can_record_external_refund( $order ) ) return;
+		if ( ! $this->valid_order( $order ) || ! current_user_can( 'manage_woocommerce' ) || ! current_user_can( 'edit_shop_orders' ) ) return;
+		if ( ! $this->can_record_external_refund( $order ) ) {
+			/* translators: %s: reason for refund blocking. */
+			$order->add_order_note( sprintf( __( 'InfinitePay: registro bloqueado — %s', 'satdz-payment-gateway' ), $this->refund_readiness_message( $order ) ) );
+			return;
+		}
 		$id = $order->get_id();
 		if ( ! $this->lock( $id ) ) return;
 		try {
@@ -1051,8 +1079,7 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 			}
 			$amount = $this->refund_candidate_amount( $order );
 			// Consume confirmation before creating the record. A failure requires a fresh check.
-			$order->delete_meta_data( '_satdpaga_refdiag_candidate' );
-			$order->save_meta_data();
+			delete_transient( $this->refund_confirmation_key( $order ) );
 			$refund = wc_create_refund( array(
 				'order_id'       => $id,
 				'amount'         => wc_format_decimal( $amount / 100, 2 ),
@@ -1086,6 +1113,7 @@ class SATDPAGA_InfinitePay_Gateway extends WC_Payment_Gateway {
 				<p><strong><?php esc_html_e( 'Aviso de estorno recebido — confira na InfinitePay.', 'satdz-payment-gateway' ); ?></strong></p>
 			<?php endif; ?>
 			<p><a class="button" href="<?php echo esc_url( 'https://app.infinitepay.io/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Abrir InfinitePay para estornar', 'satdz-payment-gateway' ); ?></a></p>
+			<p><strong><?php esc_html_e( 'Situação do registro de estorno:', 'satdz-payment-gateway' ); ?></strong> <?php echo esc_html( $this->refund_readiness_message( $order ) ); ?></p>
 			<?php if ( $this->can_record_external_refund( $order ) ) : ?>
 				<p><strong><?php esc_html_e( 'Consulta retornou paid=false. Isso não comprova estorno. Somente após conferir a devolução integral na InfinitePay, selecione “Confirmo estorno integral externo — registrar no WooCommerce” nas Ações do pedido (válido por 15 minutos). Esta ação registra o reembolso local, pode enviar notificações e não repõe estoque.', 'satdz-payment-gateway' ); ?></strong></p>
 			<?php endif; ?>
