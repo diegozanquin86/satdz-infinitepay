@@ -193,7 +193,10 @@ $candidate = $class->getMethod( 'refund_candidate_amount' );
 $candidate->setAccessible( true );
 check( 500 === $candidate->invoke( $gateway, $o ), 'Captured amount equals order total' );
 check( ! $gateway->can_record_external_refund( $o ), 'No confirmation action without fresh check' );
-$o->meta['_satdpaga_refdiag_candidate'] = time();
+$confirmation_key = $class->getMethod( 'refund_confirmation_key' );
+$confirmation_key->setAccessible( true );
+$key = $confirmation_key->invoke( $gateway, $o );
+set_transient( $key, time(), 900 );
 check( $gateway->can_record_external_refund( $o ), 'Confirmation action available after recent negative check' );
 $GLOBALS['refund_test_permission'] = false;
 check( ! $gateway->can_record_external_refund( $o ), 'Unauthorized confirmation blocked' );
@@ -208,5 +211,22 @@ $o->total = 5; $o->paid = false;
 check( ! $gateway->can_record_external_refund( $o ), 'Unpaid order blocked' );
 $o->paid = true; $o->date_paid = false;
 check( ! $gateway->can_record_external_refund( $o ), 'Missing historical paid date blocked' );
-$o->date_paid = true; $o->meta['_satdpaga_refdiag_candidate'] = time() - 901;
+$o->date_paid = true; set_transient( $key, time() - 901, 900 );
 check( ! $gateway->can_record_external_refund( $o ), 'Expired confirmation blocked' );
+
+function get_transient( $key ) { return $GLOBALS['refund_test_transients'][ $key ] ?? false; }
+function set_transient( $key, $value, $expiry ) { $GLOBALS['refund_test_transients'][ $key ] = $value; return true; }
+function delete_transient( $key ) { unset( $GLOBALS['refund_test_transients'][ $key ] ); }
+function __( $message, $domain = '' ) { return $message; }
+
+$reason = $class->getMethod( 'refund_block_reason' );
+$reason->setAccessible( true );
+$o->total = 5; $o->paid = true; $o->date_paid = true;
+check( '' === $reason->invoke( $gateway, $o ), 'Valid refund has no accounting block' );
+$o->paid = false;
+check( false !== strpos( $reason->invoke( $gateway, $o ), 'status atual' ), 'Explicit status block reason' );
+$o->paid = true; $o->total = 6;
+check( false !== strpos( $reason->invoke( $gateway, $o ), 'Valor confirmado' ), 'Explicit accounting mismatch reason' );
+$o->total = 5; $o->tx = 'other-tx';
+set_transient( $key, time(), 900 );
+check( ! $gateway->can_record_external_refund( $o ), 'Negative check bound to original transaction' );
