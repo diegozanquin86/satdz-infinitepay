@@ -242,10 +242,16 @@ class WP_Error {
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function absint( $value ) { return abs( (int) $value ); }
 function wc_format_decimal( $value, $places ) { return number_format( $value, $places, '.', '' ); }
-class SATDPAGA_InfinitePay_API {
-	public function __construct( $handle, $key, $logger ) {}
-	public function payment_check( $nsu, $tx, $slug ) { return $GLOBALS['refund_api_result']; }
+// Mock only the HTTP transport; keep the actual API client and its validation.
+function wp_json_encode( $data ) { return json_encode( $data ); }
+function wp_remote_request( $url, $args ) {
+	check( 'https://api.checkout.infinitepay.io/payment_check' === $url && 'POST' === $args['method'], 'Payment check uses original API endpoint' );
+	$body = json_decode( $args['body'], true );
+	check( 'ref' === $body['order_nsu'] && 'test-tx' === $body['transaction_nsu'] && 'slug' === $body['slug'], 'Payment check retains original transaction binding' );
+	return array( 'code' => 200, 'body' => json_encode( $GLOBALS['refund_api_result'] ) );
 }
+function wp_remote_retrieve_response_code( $response ) { return $response['code']; }
+function wp_remote_retrieve_body( $response ) { return $response['body']; }
 class TestRefundDatabase {
 	public $prefix = 'wp_';
 	public function prepare( $query, $key ) { return $query; }
