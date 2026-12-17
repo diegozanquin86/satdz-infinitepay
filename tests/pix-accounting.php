@@ -2,7 +2,7 @@
 // CLI-only test harness with fake WooCommerce objects. Never included in the plugin ZIP.
 if ( PHP_SAPI !== 'cli' ) exit( 1 );
 define( 'ABSPATH', __DIR__ );
-class WC_Payment_Gateway {}
+class WC_Payment_Gateway { public $id = 'satdpaga_infinitepay'; }
 function wc_get_price_decimals() { return 2; }
 function wc_get_order( $id ) { return $GLOBALS['test_order']; }
 require dirname( __DIR__ ) . '/includes/class-wc-infinitepay-gateway.php';
@@ -159,3 +159,126 @@ check( 'unsupported' === extended_test( $o, 330, 307, 23 ) && 330 === cents_test
 $o->taxrows[2]->compound = false;
 // 3.02 cannot be expressed by a cent-exact net and 10% tax (2.74+0.27=3.01; 2.75+0.28=3.03).
 check( 'unsupported' === extended_test( $o, 330, 302, 28 ) && 330 === cents_test( $o->total ), 'Non-representable tax rounding uses fallback' );
+
+$diagnostic = $class->getMethod( 'refund_diagnostic_fields' );
+$diagnostic->setAccessible( true );
+$summary = $diagnostic->invoke( $gateway, array( 'event' => 'refunded', 'paid' => false, 'refunded' => true, 'transaction_nsu' => 'secret-tx', 'order_nsu' => 'secret-order', 'customer' => array( 'email' => 'private@example.com' ), 'status' => 'unknown-private-value' ) );
+check( false !== strpos( $summary, 'event=refunded' ) && false !== strpos( $summary, 'paid=false' ) && false !== strpos( $summary, 'refunded=true' ), 'Explicit event and flags visible in diagnostic' );
+check( false !== strpos( $summary, 'transaction_nsu=present' ) && false === strpos( $summary, 'secret-' ) && false === strpos( $summary, 'private' ), 'Diagnostic excludes identifiers and private values' );
+$summary = $diagnostic->invoke( $gateway, array( 'success' => false ) );
+check( false !== strpos( $summary, 'paid=absent' ) && false !== strpos( $summary, 'refunded=absent' ), 'Absent fields not mistaken for refund or unpaid' );
+check( 'json=invalid' === $diagnostic->invoke( $gateway, null ), 'Invalid JSON diagnostic' );
+
+$negative = $class->getMethod( 'negative_payment_check' );
+$negative->setAccessible( true );
+check( $negative->invoke( $gateway, array( 'success' => true, 'paid' => false ) ), 'Explicit negative payment check eligible only for manual confirmation' );
+foreach ( array( array( 'success' => true ), array( 'success' => false, 'paid' => false ), array( 'success' => true, 'paid' => true ), array( 'success' => true, 'paid' => 'false' ), null ) as $bad ) {
+	check( ! $negative->invoke( $gateway, $bad ), 'Unverified negative payment check rejected' );
+}
+class TestRefundOrder extends TestOrder {
+	public $notes = array();
+	public function add_order_note( $note ) { $this->notes[] = $note; }
+	public $refunds = array(), $paid = true, $refunded = 0, $tx = 'test-tx', $date_paid = true;
+	public function get_payment_method() { return 'satdpaga_infinitepay'; }
+	public function get_currency() { return 'BRL'; }
+	public function is_paid() { return $this->paid; }
+	public function get_date_paid() { return $this->date_paid; }
+	public function get_transaction_id() { return $this->tx; }
+	public function get_refunds() { return $this->refunds; }
+	public function get_total_refunded() { return $this->refunded; }
+	public function meta_exists( $key ) { return array_key_exists( $key, $this->meta ); }
+}
+function current_user_can( $capability ) { return $GLOBALS['refund_test_permission'] ?? true; }
+$o = new TestRefundOrder( array( 1 => 5.00 ) );
+$o->meta = array( '_satdpaga_order_nsu' => 'ref', '_satdpaga_slug' => 'slug', '_satdpaga_paid_amount' => 500 );
+$candidate = $class->getMethod( 'refund_candidate_amount' );
+$candidate->setAccessible( true );
+check( 500 === $candidate->invoke( $gateway, $o ), 'Captured amount equals order total' );
+check( ! $gateway->can_record_external_refund( $o ), 'No confirmation action without fresh check' );
+$confirmation_key = $class->getMethod( 'refund_confirmation_key' );
+$confirmation_key->setAccessible( true );
+$key = $confirmation_key->invoke( $gateway, $o );
+set_transient( $key, time(), 900 );
+check( $gateway->can_record_external_refund( $o ), 'Confirmation action available after recent negative check' );
+$GLOBALS['refund_test_permission'] = false;
+check( ! $gateway->can_record_external_refund( $o ), 'Unauthorized confirmation blocked' );
+$GLOBALS['refund_test_permission'] = true;
+$o->refunds = array( 10 );
+check( ! $gateway->can_record_external_refund( $o ), 'Existing refund blocks duplicate' );
+$o->refunds = array(); $o->refunded = 1;
+check( ! $gateway->can_record_external_refund( $o ), 'Partial refund blocks integral action' );
+$o->refunded = 0; $o->total = 5.50;
+check( ! $gateway->can_record_external_refund( $o ), 'Unreconciled amount blocks integral action' );
+$o->total = 5; $o->paid = false;
+check( ! $gateway->can_record_external_refund( $o ), 'Unpaid order blocked' );
+$o->paid = true; $o->date_paid = false;
+check( ! $gateway->can_record_external_refund( $o ), 'Missing historical paid date blocked' );
+$o->date_paid = true; set_transient( $key, time() - 901, 900 );
+check( ! $gateway->can_record_external_refund( $o ), 'Expired confirmation blocked' );
+
+function get_transient( $key ) { return $GLOBALS['refund_test_transients'][ $key ] ?? false; }
+function set_transient( $key, $value, $expiry ) { $GLOBALS['refund_test_transients'][ $key ] = $value; return true; }
+function delete_transient( $key ) { unset( $GLOBALS['refund_test_transients'][ $key ] ); }
+function __( $message, $domain = '' ) { return $message; }
+
+$reason = $class->getMethod( 'refund_block_reason' );
+$reason->setAccessible( true );
+$o->total = 5; $o->paid = true; $o->date_paid = true;
+check( '' === $reason->invoke( $gateway, $o ), 'Valid refund has no accounting block' );
+$o->paid = false;
+check( false !== strpos( $reason->invoke( $gateway, $o ), 'status atual' ), 'Explicit status block reason' );
+$o->paid = true; $o->total = 6;
+check( false !== strpos( $reason->invoke( $gateway, $o ), 'Valor confirmado' ), 'Explicit accounting mismatch reason' );
+$o->total = 5; $o->tx = 'other-tx';
+set_transient( $key, time(), 900 );
+check( ! $gateway->can_record_external_refund( $o ), 'Negative check bound to original transaction' );
+
+/* Exercise the real diagnostic and recording methods against controlled service and CRUD doubles. */
+class WP_Error {
+	private $message;
+	public function __construct( $code, $message ) { $this->message = $message; }
+	public function get_error_message() { return $this->message; }
+}
+function is_wp_error( $value ) { return $value instanceof WP_Error; }
+function absint( $value ) { return abs( (int) $value ); }
+function wc_format_decimal( $value, $places ) { return number_format( $value, $places, '.', '' ); }
+// Mock only the HTTP transport; keep the actual API client and its validation.
+function wp_json_encode( $data ) { return json_encode( $data ); }
+function wp_remote_request( $url, $args ) {
+	check( 'https://api.checkout.infinitepay.io/payment_check' === $url && 'POST' === $args['method'], 'Payment check uses original API endpoint' );
+	$body = json_decode( $args['body'], true );
+	check( 'ref' === $body['order_nsu'] && 'test-tx' === $body['transaction_nsu'] && 'slug' === $body['slug'], 'Payment check retains original transaction binding' );
+	return array( 'code' => 200, 'body' => json_encode( $GLOBALS['refund_api_result'] ) );
+}
+function wp_remote_retrieve_response_code( $response ) { return $response['code']; }
+function wp_remote_retrieve_body( $response ) { return $response['body']; }
+class TestRefundDatabase {
+	public $prefix = 'wp_';
+	public function prepare( $query, $key ) { return $query; }
+	public function get_var( $query ) { return '1'; }
+}
+$GLOBALS['wpdb'] = new TestRefundDatabase();
+function wc_create_refund( $args ) {
+	$GLOBALS['refund_created'][] = $args;
+	$GLOBALS['test_order']->refunds = array( 99 );
+	$GLOBALS['test_order']->refunded = (float) $args['amount'];
+	return (object) array( 'id' => 99 );
+}
+$o = new TestRefundOrder( array( 1 => 5.00 ) );
+$o->meta = array( '_satdpaga_order_nsu' => 'ref', '_satdpaga_slug' => 'slug', '_satdpaga_paid_amount' => 500, '_satdpaga_handle' => 'merchant' );
+$GLOBALS['test_order'] = $o;
+$GLOBALS['refund_created'] = array();
+$GLOBALS['refund_test_transients'] = array();
+$GLOBALS['refund_api_result'] = array( 'success' => true, 'paid' => false );
+check( false === $gateway->record_external_refund( $o ), 'Cannot record before recent negative check' );
+check( true === $gateway->diagnose_refund_status( $o ), 'Actual diagnostic enables confirmation' );
+check( array() === $GLOBALS['refund_created'], 'Checking or dismissing confirmation does not create a refund' );
+$GLOBALS['refund_api_result'] = array( 'success' => true, 'paid' => true );
+check( false === $gateway->record_external_refund( $o ) && array() === $GLOBALS['refund_created'], 'Fresh positive payment check prevents refund registration' );
+$GLOBALS['refund_test_transients'] = array();
+$GLOBALS['refund_api_result'] = array( 'success' => true, 'paid' => false );
+check( true === $gateway->diagnose_refund_status( $o ), 'Fresh negative check restores availability' );
+check( true === $gateway->record_external_refund( $o ), 'Explicit confirmation registers local refund' );
+$args = $GLOBALS['refund_created'][0];
+check( '5.00' === $args['amount'] && false === $args['refund_payment'] && false === $args['restock_items'], 'Exact amount, no provider refund or restock' );
+check( false === $gateway->record_external_refund( $o ) && 1 === count( $GLOBALS['refund_created'] ), 'Repeated request cannot create a second refund' );
